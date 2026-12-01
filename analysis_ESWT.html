@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <title>JINSUL - 비급여 분석 시스템 (v 1.1)</title>
+  <title>JINSUL - 비급여 분석 시스템 (v 1.2)</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script src="assets/sheetjs-0.20.3/xlsx.full.min.js"></script>
   <style>
@@ -171,12 +171,12 @@
   </style>
 </head>
 <body>
-  <div class="version-tag">v1.1</div>
+  <div class="version-tag">v1.2</div>
   <img src="jinsul-logo.png" class="watermark" alt="bg" />
   <header>
     <img src="jinsul-logo.png" alt="logo" />
     <div style="display:flex; flex-direction:column; gap:2px;">
-      <div id="appTitle" style="font-weight: 800; font-size: 14px;">JINSUL - 비급여 분석 시스템 (v 1.1)</div>
+      <div id="appTitle" style="font-weight: 800; font-size: 14px;">JINSUL - 비급여 분석 시스템 (v 1.2)</div>
       <div id="reportTitle" style="font-weight: bold; font-size: 18px;">비급여 치료 전략 분석 리포트</div>
       <div class="mode-bar">
         <div id="modeText" class="mode-text">현재 모드: <span id="modeValue">-</span></div>
@@ -248,11 +248,11 @@
   <h2>치료 금액 선택</h2>
   <div class="filter-grid">
     <div>
-      <div style="font-size:13px;color:var(--gray);margin-bottom:6px;">포함할 치료 금액 (단일 선택)</div>
+      <div style="font-size:13px;color:var(--gray);margin-bottom:6px;">포함할 신환 진입금액 (단일 선택)</div>
       <div id="priceBtns"></div>
     </div>
     <div>
-      <div style="font-size:13px;color:var(--gray);margin-bottom:6px;">제외할 치료 금액 (복수 선택)</div>
+      <div style="font-size:13px;color:var(--gray);margin-bottom:6px;">제외할 진입금액 (복수 선택)</div>
       <div id="excludeBtns"></div>
       <div style="font-size:12px;color:var(--gray);margin-top:4px;">※ 제외된 금액으로 시작한 신환은 분석에서 제외됩니다.</div>
     </div>
@@ -268,7 +268,11 @@
       <div class="cards-grid">
       <div class="card"><h2>표 1. 부위별 치료 횟수</h2><div style="overflow-x:auto;"><table id="table1"></table></div></div>
 
-      <div class="card"><h2>표 1-0. 부위별 요약(선택 기간 신환 기준)</h2><div style="overflow-x:auto;"><table id="table1_summary"></table></div></div>
+      <div class="card"><h2>표 1-0. 신환 치료일과 부위 기록</h2>
+        <p id="partSourceScope"></p><p id="partCohortScope"></p><p id="partRepeatNotice" class="muted"></p>
+        <div style="overflow-x:auto;"><table id="table1_summary"></table></div>
+        <p id="partCoverage" class="muted"></p>
+      </div>
 
       <div class="card"><h2>표 1-1. 치료사별·부위별 치료 횟수</h2><div style="overflow-x:auto;"><table id="table1a"></table></div></div>
 
@@ -344,8 +348,13 @@
     function getMode(){ return selectedMode; }
     function isPrimary(type){ return getMode()==="DOSU" ? isManual(type) : isShock(type); }
     function isCompanion(type){ return getMode()==="DOSU" ? isShock(type) : isManual(type); }
+    const filtersByMode = new Map();
     function setMode(mode){
       if(!Object.hasOwn(MODE_LABEL, mode) || mode === selectedMode) return;
+      if(records.length){
+        filtersByMode.set(selectedMode, {include:selPVal, exclude:[...exclAmtSet],
+          otherExclude:[...exclAmtFreeSet], service:[...serviceAmtSet]});
+      }
       selectedMode = mode;
       applyModeToUI();
       if(records.length) refreshSelectedTreatment();
@@ -610,8 +619,9 @@ function getDroppedFile(dt){
 
     function moneyOrNull(v){
       if(typeof v==='number') return Number.isFinite(v)?v:null;
-      let str=toStr(v).trim().replace(/\s/g,'').replace(/^[₩￦]/,'').replace(/원$/,'');
+      let str=toStr(v).trim().replace(/\s/g,'').replace(/원$/,'');
       if(/^\(.*\)$/.test(str)) str='-'+str.slice(1,-1);
+      str=str.replace(/^([+-]?)(?:[₩￦\\]|KRW)/i,'$1');
       if(!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(str)) return null;
       const n=Number(str.replace(/,/g,''));
       return Number.isFinite(n)?n:null;
@@ -677,32 +687,10 @@ function getDroppedFile(dt){
 function mapPartSingle(partRaw){ const s=toStr(partRaw).trim().replace(/\s+/g,'').replace(/[，]/g,'').replace(/,+/g,'').replace(/[.]+$/,''); const has=(w)=>s.includes(w); if(has('손가락')||has('수지')||has('손목')||has('손')) return '손목/손'; if(has('발가락')||has('족지')||has('발목')||has('발')) return '발목/발'; if(has('경추')||has('목')) return '목'; if(has('흉추')||(has('등')&&!has('허리'))) return '등'; if(has('요추')||has('허리')) return '허리'; if(has('어깨')||has('견')) return '어깨'; if(has('팔꿈치')||has('주관절')) return '팔꿈치'; if(has('고관절')||has('골반')||has('둔부')||has('엉덩')||has('서혜')) return '골반/고관절'; if(has('무릎')||has('슬관절')) return '무릎'; return '기타'; }
 
 function extractParts(partRaw){
-  const s0 = toStr(partRaw).trim();
-  if(!s0) return ['(미기입)'];
-  if(s0==='(미기입)' || s0.includes('미기입')) return ['(미기입)'];
+  const tokens = toStr(partRaw).replace(/\bn\/a\b/gi,'').split(/[,，;；\n\/／·•&]|\s*및\s*/u).map(v=>v.trim())
+    .filter(v=>v && !/^(?:[-‐‑‒–—―−]+|\(?미기입\)?|미입력|미상|없음|n\.?a\.?)$/iu.test(v));
+  return tokens.length ? [...new Set(tokens.map(mapPartSingle))] : ['(미기입)'];
 
-  const s = s0
-    .replace(/\n/g, ',')
-    .replace(/[\/／]/g, ',')
-    .replace(/[·•]/g, ',')
-    .replace(/\s*및\s*/g, ',')
-    .replace(/&/g, ',');
-
-  const tokens = s.split(',').map(x=>x.trim()).filter(Boolean);
-  const out = [];
-  const push = (v)=>{ if(v && !out.includes(v)) out.push(v); };
-
-  if(tokens.length){
-    tokens.forEach(t=>{
-      const m = mapPartSingle(t);
-      push(m || '기타');
-    });
-  }else{
-    const m = mapPartSingle(s0);
-    push(m || '기타');
-  }
-
-  return out.length ? out : ['(미기입)'];
 }
 
 function fmtPct(x){
@@ -745,21 +733,137 @@ function median(arr){
     // -----------------------------
     let readVersion=0, pendingReader=null, servicePriceOptions=[], uploaded=null;
     function clearUpload(){
+      filtersByMode.clear();
       uploaded=null;rawRows=[];records=[];patientsAll=[];entryPriceList=[];amountListAll=[];amountListFree=[];servicePriceOptions=[];
       selPVal=-1;exclAmtSet.clear();exclAmtFreeSet.clear();serviceAmtSet.clear();
       for(const id of ['dashArea','filterArea','mainContent']) document.getElementById(id).classList.add('hidden');
-      document.querySelectorAll('#mainContent table,#table12,#table13,#analysisText,#followSummary13,#priceBtns,#excludeBtns,#serviceBtns,#dashArea [id^="v-"]').forEach(el=>el.replaceChildren());
+      document.querySelectorAll('#mainContent table,#partSourceScope,#partCohortScope,#partRepeatNotice,#partCoverage,#table12,#table13,#analysisText,#followSummary13,#priceBtns,#excludeBtns,#serviceBtns,#dashArea [id^="v-"]').forEach(el=>el.replaceChildren());
     }
-    function readWorkbook(bytes,file){
-      if(!/\.csv$/i.test(file.name)) return XLSX.read(bytes,{type:'array',raw:true});
-      let text;
-      if(bytes[0]===255 && bytes[1]===254) text=new TextDecoder('utf-16le').decode(bytes);
-      else if(bytes[0]===254 && bytes[1]===255) text=new TextDecoder('utf-16be').decode(bytes);
-      else {
-        try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
-        catch {text=new TextDecoder('euc-kr').decode(bytes);}
+    // Decode text exports before SheetJS can convert displayed chart numbers or infer cells as numbers.
+    function decodeExportText(bytes){
+      if(bytes[0]===255 && bytes[1]===254) return new TextDecoder('utf-16le').decode(bytes);
+      if(bytes[0]===254 && bytes[1]===255) return new TextDecoder('utf-16be').decode(bytes);
+      try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+      catch{return new TextDecoder('euc-kr').decode(bytes);}
+    }
+
+    // Each HTML table has its own grid. A rowspan ends in its own row group; colspans
+    // must not copy one price across several unrelated fields.
+    function htmlGrid(table){
+      const grid=[], carry=new Map();
+      let group;
+      for(const tr of table.rows){
+        if(tr.parentElement!==group){carry.clear();group=tr.parentElement;}
+        const cells=Array.from(tr.cells);
+        const slots=[];
+        for(const [column,span] of carry){
+          slots[column]=span;
+          if(grid.length>=span.end) carry.delete(column);
+        }
+        let column=0;
+        for(const cell of cells){
+          while(slots[column]) column++;
+          const width=cell.colSpan||1;
+          const span={text:cell.textContent.trim(),start:column,width,end:cell.rowSpan===0?Infinity:grid.length+cell.rowSpan-1};
+          for(let i=column;i<column+width;i++){
+            if(slots[i]) throw new UploadFormatError('겹치는 셀 병합 때문에 자료의 열 위치를 확인할 수 없습니다.');
+            slots[i]=span;
+            if(span.end>grid.length) carry.set(i,span);
+          }
+          column+=width;
+        }
+        grid.push({tr,slots,head:slots.map(s=>s.text)});
       }
-      return XLSX.read(text,{type:'string',raw:true});
+      return grid;
+    }
+
+    function htmlTreatmentRows(text){
+      // The template stays detached. Use cell text only; links, media and scripts are never mounted.
+      const template=document.createElement('template');
+      template.innerHTML=text;
+      const fragment=template.content;
+      const rowInfo=new WeakMap();
+      for(const table of fragment.querySelectorAll('table')){
+        const grid=htmlGrid(table);
+        grid.forEach((row,i)=>rowInfo.set(row.tr,{row,next:grid[i+1]}));
+      }
+      const out=[],groupCopies=new Map();
+      let section='',pendingSection=false,header=null,currentTable=null,skipHeader=null,block=[],recognized=false,layoutExcluded=0;
+      function finishBlock(){
+        // A single repeated visit/part cannot establish a duplicate export. Report an
+        // exact repeated block only when it contains more than one identifiable patient/day.
+        if(block.length>1 && new Set(block.map(r=>JSON.stringify([r['환자 차트'],r['이름'],r['방문일']]))).size>1){
+          const signature=JSON.stringify([section,block]);
+          groupCopies.set(signature,(groupCopies.get(signature)||0)+1);
+        }
+        block=[];
+      }
+      // In ERP exports the therapist banner can be a heading outside the data table,
+      // a one-cell table above it, or a colspan row within it.
+      for(const el of fragment.querySelectorAll('tr,caption,h1,h2,h3,h4,h5,h6,p,div,strong,b')){
+        if(el.tagName!=='TR'){
+          if(el.closest('tr') || el.querySelector('table') || el.children.length && !el.matches('caption,h1,h2,h3,h4,h5,h6,p')) continue;
+          const title=sectionTherapist([el.textContent]);
+          if(title){finishBlock();section=title;pendingSection=true;out.push({__section:title});}
+          continue;
+        }
+        const info=rowInfo.get(el);
+        if(!info || el.querySelector('table') || !el.cells.length) continue;
+        const table=el.closest('table');
+        if(table!==currentTable){
+          finishBlock();header=null;currentTable=table;skipHeader=null;
+          if(!pendingSection) section='';
+          out.push({__boundary:true,__section:section});
+        }
+        const {row,next}=info;
+        if(el===skipHeader){skipHeader=null;continue;}
+        const title=sectionTherapist(row.head);
+        if(title){finishBlock();section=title;pendingSection=true;out.push({__section:title});continue;}
+        const hdr=headerAt(next?[row.head,next.head]:[row.head]);
+        if(hdr && hdr.idx===0){
+          if(hdr.duplicate) throw new UploadFormatError('같은 항목으로 읽히는 열이 여러 개입니다. 자료 표의 열 이름을 확인해 주세요.');
+          finishBlock();header=hdr.keys;recognized=true;
+          skipHeader=hdr.span===2?next.tr:null;
+          out.push({__boundary:true});continue;
+        }
+        if(!header || !row.head.some(s=>s)) continue;
+        // Logical widths include explicitly empty cells and active rowspans. A text-only
+        // footer is not a treatment. An ambiguous short row must never shift a round into the price.
+        if(row.slots.length!==header.length && (row.slots.length<header.length || row.head.slice(header.length).some(Boolean))){
+          if(el.cells.length>1){layoutExcluded++;out.push({__boundary:true});}
+          continue;
+        }
+        const obj={};
+        for(let c=0;c<header.length;c++){
+          const key=header[c], span=row.slots[c];
+          if(!key) continue;
+          const certain=span && (span.width===1 || header.slice(span.start,span.start+span.width).filter(Boolean).length===1);
+          obj[key]=certain?span.text:'';
+          if(key==='금액' && span && !certain) obj.__unknownAmount=true;
+        }
+        if(!obj['금액']) obj.__unknownAmount=true;
+        pendingSection=false;
+        out.push(obj);block.push(obj);
+      }
+      finishBlock();
+      const repeatedCopies=Array.from(groupCopies.values()).reduce((max,n)=>Math.max(max,n),0);
+      return {rows:recognized?out:null,layoutExcluded,repeatedCopies};
+    }
+    function* uploadSources(bytes,file){
+      const csv=/\.csv$/i.test(file.name);
+      if(!csv && /\.xls$/i.test(file.name)){
+        const prefix=decodeExportText(bytes.subarray(0,4096));
+        if(/^\s*</.test(prefix) && !/<(?:\w+:)?Workbook\b/i.test(prefix)){
+          const html=decodeExportText(bytes);
+          if(/<table[\s>]/i.test(html) && /<tr[\s>]/i.test(html)){
+            yield {name:'ERP 치료목록',...htmlTreatmentRows(html)};return;
+          }
+        }
+      }
+      const wb=csv?XLSX.read(decodeExportText(bytes),{type:'string',raw:true}):XLSX.read(bytes,{type:'array',raw:true});
+      for(const [i,name] of wb.SheetNames.entries()){
+        if(!wb.Workbook?.Sheets?.[i]?.Hidden) yield {name,rows:sheetToObjectsAuto(wb.Sheets[name],Boolean(wb.Workbook?.WBProps?.date1904)),layoutExcluded:0};
+      }
     }
     function handleFile(file,fileCount=1){
       if(!file) return;
@@ -785,27 +889,26 @@ function median(arr){
         if(version!==readVersion) return;
         pendingReader=null;
         try {
-          const wb=readWorkbook(new Uint8Array(reader.result),file);
-          let recognized=false, populated=false, chosen=null;
-          for(const [i,name] of wb.SheetNames.entries()){
-            if(wb.Workbook?.Sheets?.[i]?.Hidden) continue;
-            const rows=sheetToObjectsAuto(wb.Sheets[name],Boolean(wb.Workbook?.WBProps?.date1904));
+          let recognized=false, populated=false, chosen=null, misaligned=0;
+          for(const {name,rows,layoutExcluded,repeatedCopies} of uploadSources(new Uint8Array(reader.result),file)){
+            misaligned+=layoutExcluded;
             if(!rows) continue;
             recognized=true;
             const parsed=parseTreatmentRows(rows);
             if(parsed.excluded>0) populated=true;
             if(!parsed.records.length) continue;
             if(chosen){fail('치료 자료 시트가 여러 개입니다. 분석할 시트 한 개만 남긴 파일을 올려 주세요.');return;}
-            chosen={name,rows,...parsed};
+            chosen={name,rows,repeatedCopies,...parsed};
           }
           if(!chosen){
             fail(!recognized?'환자명 또는 차트번호, 치료타입, 방문일 열이 있는 자료를 선택해 주세요.'
+              :misaligned?'자료 행의 열 수와 제목이 달라 열 위치를 확인할 수 없습니다.'
               :populated?'환자와 치료타입, 유효한 방문일을 함께 확인할 수 있는 행이 없습니다.'
               :'치료 행이 비어 있습니다. 자료가 있는 파일을 선택해 주세요.');
             return;
           }
           rawRows=chosen.rows;records=chosen.records;
-          uploaded={file:file.name,sheet:chosen.name,excluded:chosen.excluded,
+          uploaded={file:file.name,sheet:chosen.name,excluded:chosen.excluded,layoutExcluded:misaligned,repeatedCopies:chosen.repeatedCopies,
             hasFlags:rawRows.some(r=>Object.hasOwn(r,'신/재')),hasAmounts:rawRows.some(r=>Object.hasOwn(r,'금액'))};
           refreshSelectedTreatment();
         } catch(err){
@@ -822,19 +925,32 @@ function median(arr){
       const prices=values=>[...new Set(values.filter(v=>Number.isFinite(v)&&v>=0))].sort((a,b)=>a-b);
       const selected=records.filter(r=>isPrimary(r.typeRaw));
       servicePriceOptions=prices(selected.map(r=>r.amount));
-      amountListAll=prices(patientsAll.filter(p=>p.isNew).map(p=>p.entryPrice)).filter(v=>v>0);
+      amountListAll=prices(patientsAll.filter(p=>p.isNew).map(p=>p.entryPrice));
       amountListFree=prices(patientsAll.filter(p=>p.freeStart).map(p=>p.freeEntryPrice));
-      selPVal=-1;exclAmtSet.clear();exclAmtFreeSet.clear();serviceAmtSet.clear();
+      const saved=filtersByMode.get(getMode());
+      selPVal=saved?.include ?? -1;
+      exclAmtSet=new Set(saved?.exclude);
+      exclAmtFreeSet=new Set(saved?.otherExclude);
+      serviceAmtSet=new Set(saved?.service);
       setFreeSectionExpanded(patientsAll.some(p=>p.freeStart));
       rebuildDerived();buildPriceButtons();buildExcludeButtons();buildServiceButtons();renderAll();
       if(uploaded){
         const status=[uploaded.file,uploaded.sheet,'분석 '+records.length.toLocaleString()+'행'];
+        if(uploaded.layoutExcluded) status.push('열 위치 미확인 '+uploaded.layoutExcluded+'행 제외');
+        if(uploaded.repeatedCopies>1) status.push('동일한 자료 구간이 최대 '+uploaded.repeatedCopies+'번 반복되어 원본 행을 모두 포함했습니다.');
         if(uploaded.excluded) status.push('환자·치료타입·방문일 미확인 '+uploaded.excluded+'행 제외');
         const unknownFlags=selected.filter(r=>!r.newFlag).length,unknownAmounts=selected.filter(r=>r.amount===null).length;
         if(!uploaded.hasFlags) status.push('신/재 열 없음 (신환 지표 미확인)');
         else if(unknownFlags) status.push('선택 치료의 신/재 미기입 '+unknownFlags+'행');
         if(!uploaded.hasAmounts) status.push('금액 열 없음 (금액별 통계 미확인)');
-        else if(unknownAmounts) status.push('선택 치료의 금액 미확인 '+unknownAmounts+'행');
+        else if(selected.length){
+          const positiveRows=selected.filter(row=>Number.isFinite(row.amount) && row.amount>0);
+          const positivePrices=new Set(positiveRows.map(row=>row.amount)).size;
+          const zeros=selected.filter(row=>row.amount===0).length;
+          const negatives=selected.length-positiveRows.length-zeros-unknownAmounts;
+          status.push('선택 치료 표시금액: 양수 '+positiveRows.length.toLocaleString()+'행('+positivePrices+'종), 0원 '+zeros+'행'
+            +(negatives?', 음수 '+negatives+'행':'')+', 금액 미확인 '+unknownAmounts+'행');
+        }
         document.getElementById('statusText').textContent=status.join(' · ');
       }
     }
@@ -846,7 +962,7 @@ function median(arr){
       for(const row of rows){
         if(row.__boundary || row.__section){
           patient=blankPatient();
-          if(row.__section) section=row.__section;
+          if(Object.hasOwn(row,'__section')) section=row.__section;
           continue;
         }
         const name=text(row['이름']),chart=text(row['환자 차트']),number=text(row['번호']);
@@ -881,13 +997,104 @@ function median(arr){
           key:JSON.stringify(identifier),name:patient.name,chart:patient.chart,therapist:staff,
           sexAge:patient.sexAge,gender:parseGender(patient.sexAge),ageBucket:parseAgeBucket(patient.sexAge),
           newFlag:flag || (continuation?prev.newFlag:''),part:part || '(미기입)',typeRaw:treatment,type:normalizeType(treatment),
-          amount:hasAmount?moneyOrNull(row['금액']):continuation?prev.amount:null,
+          amount:hasAmount?moneyOrNull(row['금액']):continuation && !row.__unknownAmount?prev.amount:null,
           visitKey:dateKey(date),visitDate:date,reserve:['O','X'].includes(reserve)?reserve:'',
           room:room || (continuation?prev.room:''),round:round || (continuation?prev.round:''),__rowIndex:row.__rowIndex
         };
         recs.push(record);patient.visit=record;
       }
       return {records:recs,excluded};
+    }
+
+    function treatmentScope(rows){
+      const patients=new Set(), days=new Set(), markedRounds=new Set();
+      let first=null,last=null,roundUnknown=0;
+      for(const r of rows){
+        patients.add(r.key);
+        days.add(JSON.stringify([r.key,r.visitKey]));
+        if(first===null || r.visitKey<first) first=r.visitKey;
+        if(last===null || r.visitKey>last) last=r.visitKey;
+        const round=toStr(r.round).trim().match(/^(\d+)(?:\s*(?:회차|회|차))?$/);
+        if(round && Number(round[1])>0 && r.therapist && r.therapist!=='미상'){
+          markedRounds.add(JSON.stringify([r.key,r.visitKey,r.therapist,Number(round[1])]));
+        }else{
+          roundUnknown++;
+        }
+      }
+      return {patients:patients.size,days:days.size,rows:rows.length,rounds:markedRounds.size,roundUnknown,first,last};
+    }
+
+    // Compare the full selected-treatment row sequence. A repeated pattern is only a warning.
+    function repeatedTreatmentBundle(rows){
+      if(rows.length<4) return 1;
+      const signatures=rows.map(r=>JSON.stringify([r.key,r.name,r.chart,r.therapist,r.sexAge,r.visitKey,
+        r.typeRaw,r.round,r.amount,r.newFlag,r.part,r.reserve,r.room]));
+      for(let size=2;size<=rows.length/2;size++){
+        if(rows.length%size || signatures[size]!==signatures[0]) continue;
+        if(!signatures.every((value,i)=>value===signatures[i%size])) continue;
+        const spansVisits=rows.slice(1,size).some(r=>r.key!==rows[0].key || r.visitKey!==rows[0].visitKey);
+        if(spansVisits) return rows.length/size;
+      }
+      return 1;
+    }
+
+    const partSourceCache=new WeakMap();
+    function selectedSourceCoverage(){
+      let modes=partSourceCache.get(records);
+      if(!modes){modes=new Map(); partSourceCache.set(records,modes);}
+      if(!modes.has(getMode())){
+        const rows=records.filter(r=>isPrimary(r.typeRaw));
+        modes.set(getMode(),{...treatmentScope(rows),repeat:repeatedTreatmentBundle(rows)});
+      }
+      return modes.get(getMode());
+    }
+
+    function renderPartSummary(cohort, partLabels){
+      const source=selectedSourceCoverage();
+      const ranges=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit'});
+      const dates=x=>x.first===null ? '기록 없음' : ranges.format(x.first)+' ~ '+ranges.format(x.last);
+      document.getElementById('partSourceScope').textContent =
+        `파일 전체 · ${MODE_LABEL[getMode()]} · 기록일 ${dates(source)} · 원본 ${fmtCount(source.rows,'행')} · 환자 ${fmtCount(source.patients,'명')} · 환자별 치료일 합계 ${fmtCount(source.days,'일')}`;
+      document.getElementById('partRepeatNotice').textContent=source.repeat>1 ?
+        `선택 치료 기록이 같은 순서와 값으로 ${source.repeat}번 반복됩니다. 중복 내보내기인지 원본을 확인해 주세요. 원본 행 수에는 반복된 행을 모두 포함합니다.` : '';
+      if(cohort===null){
+        document.getElementById('partCohortScope').textContent='신·재 구분을 확인할 수 없어 신환의 부위별 통계를 계산할 수 없습니다.';
+        document.getElementById('table1_summary').replaceChildren();
+        document.getElementById('partCoverage').textContent='';
+        return;
+      }
+      const rows=cohort.flatMap(p=>p.rows), scope=treatmentScope(rows);
+      document.getElementById('partCohortScope').textContent =
+        `금액 조건을 적용한 신환 · 기록일 ${dates(scope)} · 원본 ${fmtCount(scope.rows,'행')} · 고유 환자 ${fmtCount(scope.patients,'명')} · 환자별 치료일 합계 ${fmtCount(scope.days,'일')}`;
+      const byPart=new Map();
+      let blank=0,unmapped=0,multi=0;
+      for(const r of rows){
+        const parts=extractParts(r.part);
+        if(parts.includes('(미기입)')) blank++;
+        if(parts.includes('기타')) unmapped++;
+        if(parts.length>1) multi++;
+        for(const part of parts){
+          if(!byPart.has(part)) byPart.set(part,{patients:new Set(),days:new Set(),rows:0});
+          const cell=byPart.get(part);
+          cell.patients.add(r.key);cell.days.add(JSON.stringify([r.key,r.visitKey]));cell.rows++;
+        }
+      }
+      function result(part,patients,lines,days){
+        return {part,patients:fmtCount(patients,'명'),lines:fmtCount(lines,'행'),days:fmtCount(days,'일'),
+          avg:patients?(days/patients).toFixed(1)+'일':'—'};
+      }
+      const results=partLabels.map(part=>{
+        const x=byPart.get(part);
+        const label=part==='기타' ? '기타·분류되지 않은 부위' : part==='(미기입)' ? '부위 미기입' : part;
+        return result(label,x?.patients.size||0,x?.rows||0,x?.days.size||0);
+      });
+      results.push({...result('전체(중복 부위 제외)',scope.patients,scope.rows,scope.days),_rowClass:'total-row'});
+      renderSimpleTable('table1_summary',[{k:'part',l:'부위'},{k:'patients',l:'고유 환자'},
+        {k:'lines',l:'원본 행'},{k:'days',l:'환자별 치료일 합계'},{k:'avg',l:'환자당 치료일'}],results);
+      document.getElementById('partCoverage').textContent=
+        `부위 기입 ${fmtCount(scope.rows-blank,'행')} / 전체 ${fmtCount(scope.rows,'행')} · 미기입 ${fmtCount(blank,'행')} · 기타·미분류 포함 ${fmtCount(unmapped,'행')} · 복수 부위 분류 ${fmtCount(multi,'행')}. `+
+        '여러 부위가 기록된 날은 각 부위에 포함하며 전체 치료일은 환자당 하루 한 번 셉니다. '+
+        `환자·날짜·치료사·회차가 확인된 조합은 ${fmtCount(scope.rounds,'개')}이며, 치료사 또는 회차 미확인 기록은 ${fmtCount(scope.roundUnknown,'행')}입니다. 같은 날의 실제 시술 건수는 별도 시술 식별자가 있어야 확정할 수 있습니다.`;
     }
 
     function computePatientsFrom(sourceRecords){
@@ -1007,7 +1214,7 @@ function rebuildDerived(){
   entryPriceList = Array.from(new Set(
     act.filter(p=>p.isNew)
       .map(p=>p.entryPrice)
-      .filter(v=>isFinite(v) && v>0)
+      .filter(v=>Number.isFinite(v) && v>=0)
   )).sort((a,b)=>a-b);
 
   // 선택 금액이 더 이상 존재하지 않으면 '전체'로 복귀
@@ -1067,7 +1274,7 @@ function buildPriceButtons(){
 
       // 일반 금액 후보(원 데이터 기준) + 현재 제외값 union
       const unionNormal = Array.from(new Set([...(amountListAll||[]), ...Array.from(exclAmtSet||[])]))
-        .filter(v=>isFinite(v) && v>0)
+        .filter(v=>Number.isFinite(v) && v>=0)
         .sort((a,b)=>a-b);
 
       unionNormal.forEach(v => box.appendChild(mkBtn(v.toLocaleString() + '원', v, false)));
@@ -1492,7 +1699,7 @@ function buildPriceButtons(){
         p.serviceRows.some(r=>/신환|재진|기타/.test(toStr(r.newFlag))));
       for(const card of document.querySelectorAll('#mainContent .cards-grid > .card')){
         const independent = card.matches('.free-card-main,.free-card-extra') ||
-          card.querySelector('#analysisText,#table8r2');
+          card.querySelector('#analysisText,#table8r2,#table1_summary');
         card.classList.toggle('hidden', missingCohort && !independent);
       }
       if(missingCohort){
@@ -1501,6 +1708,7 @@ function buildPriceButtons(){
         document.getElementById('v-count-sub').textContent='신·재 구분 미확인';
         document.getElementById('analysisText').textContent =
           '선택 치료의 신환·재진 구분을 확인할 수 없어 신환 수와 재방문율을 산출할 수 없습니다.';
+        renderPartSummary(null,[]);
         renderReservations('table8r2',activePatients(),false);
         renderServiceConversionTables();
         return;
@@ -1646,76 +1854,7 @@ function buildPriceButtons(){
         part=>partPatientN.get(part) || 0, n
       );
 
-      // 전체 평균은 부위별 치료 건수를 고유 환자 수로 나눕니다.
-      (function(){
-        try{
-          const partTotalVisits = new Map();
-          PARTS.forEach(part=>{
-            let sum=0;
-            for(const a of ageCols){
-              sum += (partAge.get(part+'||'+a) || 0);
-            }
-            partTotalVisits.set(part,sum);
-          });
-
-          const partTherAvg = new Map();
-          PARTS.forEach(part=>{
-            let sum=0, nT=0;
-            for(const t of therSet){
-              const k = t+'||'+part;
-              const ps = therPartPatients.get(k);
-              if(ps && ps.size){
-                sum += ((therPart.get(k)||0) / ps.size);
-                nT++;
-              }
-            }
-            partTherAvg.set(part, nT ? (sum/nT) : 0);
-          });
-
-          const rows = PARTS.map(part=>{
-            const pats = partPatientN.get(part)||0;
-            const visits = partTotalVisits.get(part)||0;
-            const avg = pats ? (visits/pats) : 0;
-            const tavg = partTherAvg.get(part)||0;
-
-            return {
-              '부위': part,
-              '환자 수': fmtCount(pats,'명'),
-              '치료 건수': fmtCount(visits,'회'),
-              '환자당 평균 치료횟수': avg ? avg.toFixed(2) : '-',
-              '치료사 평균 치료횟수': tavg ? tavg.toFixed(2) : '-'
-            };
-          });
-
-          // --- Total row (unique patients in cohort) ---
-          try{
-            let _totalVisits = 0;
-            partTotalVisits.forEach(v=>{ _totalVisits += (v||0); });
-            rows.push({
-              _rowClass:'total-row',
-              '부위':'총 합계',
-              '환자 수': fmtCount(cohort.length,'명'),
-              '치료 건수': fmtCount(_totalVisits,'회'),
-              // 전체(총 합계) 평균: 가중평균
-              '환자당 평균 치료횟수': cohort.length ? (_totalVisits/cohort.length).toFixed(2) : '-',
-              '치료사 평균 치료횟수': therRowsPart.length ? (therRowsPart.reduce((sum,t)=>{
-                const visits=PARTS.reduce((n,part)=>n+(therPart.get(t+'||'+part)||0),0);
-                return sum+visits/therPatients.get(t).size;
-              },0)/therRowsPart.length).toFixed(2) : '—'
-            });
-          }catch(e){}
-
-          renderSimpleTable('table1_summary',
-            [{k:'부위',l:'부위',w:110},
-             {k:'환자 수',l:'환자 수'},
-             {k:'치료 건수',l:'치료 건수'},
-             {k:'환자당 평균 치료횟수',l:'환자당 평균 치료횟수'},
-             {k:'치료사 평균 치료횟수',l:'치료사 평균 치료횟수'},
-             ],
-            rows
-          );
-        }catch(e){}
-      })();
+      renderPartSummary(cohort, PARTS);
 
       // 표 1-7: 치료사별·부위별 3회차 도달률 (환자 단위, 부위는 첫 충격파 방문 기준)
       const therPartDen = new Map();
@@ -2455,7 +2594,7 @@ function renderMetricHelp(){
     .filter(Boolean);
 
   const tableExplain = (title)=>{
-    if(title.startsWith('표 1-0')) return '부위별 요약(선택 기간 신환 기준). 총합은 고유 신환 수와 부위별 치료 건수 합계를 표시합니다. 치료사 평균은 치료사별 환자당 부위 치료 건수의 평균입니다.';
+    if(title.startsWith('표 1-0')) return '선택 치료의 전체 기록과 신환 금액 조건을 적용한 기록을 구분합니다. 부위별로 원본 행, 고유 환자와 환자별 치료일을 표시하며 전체 치료일의 분모는 표 2와 같습니다.';
     if(title.startsWith('표 1.')) return '부위별 치료 건수/환자수/평균 회차 등을 보여줌.';
     if(title.startsWith('표 2.')) return '신환 상세 통계(재방문/전환/분포 등) 요약.';
     if(title.startsWith('표 6-1')) return '연령대별 회차 도달률(누적).';

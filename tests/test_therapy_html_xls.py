@@ -1,0 +1,252 @@
+"""Synthetic ERP HTML-in-XLS regression. Run with python tests/test_therapy_html_xls.py."""
+from contextlib import ExitStack
+from functools import partial
+from html import escape
+from http.server import ThreadingHTTPServer
+import os
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+
+from playwright.sync_api import expect, sync_playwright
+
+from test_therapy_upload import QuietFiles, ROOT
+
+
+PRICES = {"ESWT": (31000, 47000, 61000), "DOSU": (55000, 77000, 95000, 111000, 123000)}
+MODES = {"ESWT": "체외충격파", "DOSU": "도수치료"}
+HEADERS = ("번호", "환자명", "차트번호", "성별/연령", "신/재", "치료부위", "치료타입", "회차", "금액", "방문일")
+
+
+def section_rows(mode):
+    low, mid, high, *extras = PRICES[mode]
+    # Each tuple is one printed row. A's first day contains two prices and two body parts.
+    first = [
+        ("A", 1, "신환", "어깨", 1, low), ("A", 1, "신환", "무릎", 2, high),
+        ("A", 1, "신환", "어깨", 1, low), ("A", 4, "재진", "어깨", 3, high),
+        ("B", 2, "신환", "어깨", 1, low), ("C", 2, "신환", "", 1, high),
+    ]
+    second = [
+        ("D", 1, "신환", "허리", 1, None), ("D", 3, "재진", "허리", 2, high),
+        ("E", 1, "신환", "어깨", 1, 0), ("E", 2, "재진", "어깨", 2, high),
+        ("F", 2, "신환", "무릎", 1, mid), ("F", 5, "재진", "어깨", 2, low),
+        ("J", 2, "기타여부", "어깨", 1, mid), ("J", 8, "재진", "어깨", 2, high),
+    ]
+    second += [(ident, 2, "신환", "어깨", 1, price) for ident, price in zip("GH", extras)]
+    return first, second
+
+
+def html_xls(encoding="utf-8", *, missing_amount_cell=False, copies=1, positive_only=False):
+    def render_section(mode, sequence, header, rows):
+        title = f'<tr><td colspan="{len(header)}">합성{sequence} 치료사 환자 현황</td></tr>'
+        labels = "<tr>" + "".join(f"<th>{name}</th>" for name in header) + "</tr>"
+        body = []
+        for i, (ident, day, flag, part, visit, price) in enumerate(rows, 1):
+            if positive_only and (price is None or price == 0):
+                continue
+            data = dict(zip(HEADERS, (i, "합성"+ident, mode+"-00"+ident, "여/36", flag, part,
+                                         MODES[mode], visit, price, f"2026-10-{day:02d}")))
+            cells = []
+            for key in header:
+                if key == "금액":
+                    if missing_amount_cell and ident == "D" and price is None:
+                        continue
+                    content = "" if price is None else f'<span>&#8361;</span>{price:,}원'
+                else:
+                    content = escape(str(data[key]))
+                cells.append(f"<td>{content}</td>")
+            body.append("<tr>"+"".join(cells)+"</tr>")
+        return title + labels + "".join(body)
+
+    tables = []
+    for mode in MODES:
+        first, second = section_rows(mode)
+        # A later printed header puts both the date and price in different positions.
+        second_header = ("방문일", "신/재", "차트번호", "치료부위", "금액",
+                         "회차", "환자명", "치료타입", "번호", "성별/연령")
+        tables.append("<table>"+render_section(mode, "가", HEADERS, first)
+                      + render_section(mode, "나", second_header, second)+"</table>")
+    content = f'<!doctype html><html><head><meta charset="{encoding}"></head><body>'
+    content += '<table><tr><td>합성 진료 내역</td></tr></table>'+"".join(tables)*copies+"</body></html>"
+    return content.encode(encoding)
+
+
+def won(value):
+    return f"{value:,}원"
+
+
+def open_xls(page, name, content):
+    with page.expect_file_chooser() as dialog:
+        page.locator("#dropZone").click()
+    dialog.value.set_files({"name": name, "mimeType": "application/vnd.ms-excel", "buffer": content})
+    expect(page.locator("#statusText")).to_contain_text(name)
+    expect(page.locator("#dashArea")).to_be_visible()
+
+
+def button(page, group, name):
+    return page.locator("#"+group).get_by_role("button", name=name, exact=True)
+
+
+def table_values(page, selector, label):
+    rows = page.locator(selector+" tr").evaluate_all("""rows=>rows.map(row=>Array.from(row.cells,
+        c=>c.textContent.trim()))""")
+    return next(row[1:] for row in rows if row[0] == label)
+
+
+class HtmlXlsReport(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cleanup = ExitStack()
+        cls.addClassCleanup(cleanup.close)
+        public = Path(cleanup.enter_context(TemporaryDirectory()))
+        for file in ["analysis_ESWT.html", "analysis_DOSU.html", "jinsul-logo.png"]:
+            shutil.copyfile(ROOT / file, public / file)
+        shutil.copytree(ROOT / "assets/sheetjs-0.20.3", public / "assets/sheetjs-0.20.3")
+        server = cleanup.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietFiles, directory=public)))
+        Thread(target=server.serve_forever, daemon=True).start()
+        cleanup.callback(server.shutdown)
+        cls.origin = f"http://127.0.0.1:{server.server_port}"
+        playwright = cleanup.enter_context(sync_playwright())
+        cls.browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM") or shutil.which("chromium"))
+        cleanup.callback(cls.browser.close)
+
+    def setUp(self):
+        self.page = self.browser.new_page(locale="ko-KR", timezone_id="Asia/Seoul")
+        self.addCleanup(self.page.context.close)
+        self.errors = []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.origin+"/")
+                        else route.abort())
+
+    def check_summary(self, mode):
+        extra = len(PRICES[mode])-3
+        new = 6 + extra
+        page = self.page
+        expect(page.locator("#v-count")).to_have_text(str(new))
+        expect(page.locator("#table1a")).to_contain_text("합성가")
+        expect(page.locator("#table1a")).to_contain_text("합성나")
+        for part, patients, raw, days in [
+            ("어깨", 4+extra, 7+extra, 6+extra), ("무릎", 2, 2, 2), ("허리", 1, 2, 2), ("부위 미기입", 1, 1, 1)
+        ]:
+            values = table_values(page, "#table1_summary", part)
+            self.assertEqual(values[:3], [f"{patients}명", f"{raw}행", f"{days}일"], (mode, part, values))
+        # A day with shoulder and knee treatments contributes to both part rows but one total day.
+        total = table_values(page, "#table1_summary", "전체(중복 부위 제외)")
+        self.assertEqual(total[:3], [f"{new}명", f"{12+extra}행", f"{10+extra}일"], (mode, total))
+        expect(page.locator("#partSourceScope")).to_contain_text("2026-10-01 ~ 2026-10-08")
+        expect(page.locator("#partCohortScope")).to_contain_text("2026-10-01 ~ 2026-10-05")
+
+    def test_date_amounts_filters_and_body_parts(self):
+        page = self.page
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                page.goto(self.origin+f"/analysis_{mode}.html")
+                content = html_xls()
+                open_xls(page, "synthetic.xls", content)
+                self.check_summary(mode)
+                low, mid, high, *extra = PRICES[mode]
+                new = 6 + len(extra)
+                price = lambda group, amount: button(page, group, won(amount))
+                for group in ["priceBtns", "excludeBtns", "serviceBtns"]:
+                    for amount in (0, *PRICES[mode]):
+                        expect(price(group, amount)).to_be_visible()
+                expect(page.locator("#statusText")).to_contain_text("금액 미확인 1행")
+                price("priceBtns", high).click()
+                expect(page.locator("#v-count")).to_have_text("2")
+                price("excludeBtns", high).click()
+                expect(page.locator("#v-count")).to_have_text(str(new-2))
+                price("excludeBtns", low).click()
+                expect(page.locator("#v-count")).to_have_text(str(new-3))
+                button(page, "excludeBtns", "제외 초기화").click()
+                price("priceBtns", 0).click()
+                expect(page.locator("#v-count")).to_have_text("1")  # E, never D's blank amount
+                button(page, "priceBtns", "전체").click()
+                price("serviceBtns", mid).click()
+                self.assertEqual(table_values(page, "#table1c", "전환 인원"), ["2명"])
+                self.assertIn("100%", page.locator("#table1c").text_content())
+                price("serviceBtns", low).click()  # F's follow-up changes from paid to service
+                self.assertEqual(table_values(page, "#table1c", "전환 인원"), ["1명"])
+                self.assertIn("33%", page.locator("#table1c").text_content())
+                button(page, "serviceBtns", "선택 해제").click()
+                price("serviceBtns", 0).click()
+                self.assertEqual(table_values(page, "#table1c", "전환 인원"), ["1명"])
+                self.assertIn("100%", page.locator("#table1c").text_content())
+                price("excludeBtns", low).click()
+                price("priceBtns", high).click()
+                other = "ESWT" if mode == "DOSU" else "DOSU"
+                page.locator(f'label:has(input[value="{other}"])').click()
+                self.check_summary(other)
+                page.locator(f'label:has(input[value="{mode}"])').click()
+                expect(page.locator("#v-count")).to_have_text("2")
+                for group, amount in [("priceBtns", high), ("excludeBtns", low), ("serviceBtns", 0)]:
+                    expect(page.locator(f"#{group} button.active").filter(has_text=won(amount))).to_have_count(1)
+                open_xls(page, "synthetic-copy.xls", content)
+                self.check_summary(mode)
+                expect(page.locator("#serviceBtns button.svc-btn.active")).to_have_count(0)
+                expect(page.locator("#table1c tr")).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+    def test_all_positive_export_never_offers_zero(self):
+        self.page.goto(self.origin+"/analysis_DOSU.html")
+        open_xls(self.page, "synthetic-positive.xls", html_xls(positive_only=True))
+        for mode in ["DOSU", "ESWT"]:
+            self.page.locator(f'label:has(input[value="{mode}"])').click()
+            expected = [won(p) for p in PRICES[mode]]
+            self.assertEqual(self.page.locator("#priceBtns button").all_text_contents(), ["전체", *expected])
+            for group in ["excludeBtns", "serviceBtns"]:
+                for price in expected:
+                    expect(button(self.page, group, price)).to_be_visible()
+                for label in ["0원", "0원(기타)"]:
+                    expect(button(self.page, group, label)).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+    def test_repeated_export_keeps_rows_and_unique_days(self):
+        self.page.goto(self.origin+"/analysis_ESWT.html")
+        open_xls(self.page, "synthetic-repeated.xls", html_xls(copies=3))
+        expect(self.page.locator("#partSourceScope")).to_contain_text("원본 42행 · 환자 7명 · 환자별 치료일 합계 12일")
+        expect(self.page.locator("#statusText")).to_contain_text("3번 반복")
+        expect(self.page.locator("#partRepeatNotice")).to_contain_text("3번 반복")
+        total = table_values(self.page, "#table1_summary", "전체(중복 부위 제외)")
+        self.assertEqual(total[:3], ["6명", "36행", "10일"])
+        self.assertEqual(self.errors, [])
+
+    def test_merged_headers_and_rowspans(self):
+        html = """<html><meta charset="utf-8"><body><h2>합성다 치료사 환자 현황</h2><table>
+          <thead><tr><th rowspan="2">차트번호</th><th rowspan="2">환자명</th><th rowspan="2">신/재</th>
+          <th colspan="2">치료 기록</th><th rowspan="2">금액</th><th rowspan="2">회차</th><th rowspan="2">치료부위</th></tr>
+          <tr><th>치료타입</th><th>방문일</th></tr></thead>
+          <tbody><tr><td rowspan="2">가-0017</td><td rowspan="2">합성아</td><td rowspan="2">신환</td>
+          <td>체외충격파</td><td>2026-10-01</td><td rowspan="2">98,000원</td><td>1</td><td>어깨</td></tr>
+          <tr><td>체외충격파</td><td>2026-10-01</td><td>2</td><td>무릎</td></tr>
+          <tr><td>가-0017</td><td>합성아</td><td>재진</td><td>체외충격파</td><td>2026-10-08</td>
+          <td>96,000원</td><td>3</td><td>어깨</td></tr></tbody></table></body></html>"""
+        self.page.goto(self.origin+"/analysis_ESWT.html")
+        open_xls(self.page, "synthetic-rowspan.xls", html.encode())
+        expect(self.page.locator("#v-count")).to_have_text("1")
+        expect(self.page.locator("#v-conv")).to_have_text("100%")
+        expect(self.page.locator("#v-ret")).to_have_text("0%")
+        expect(self.page.locator("#table1a")).to_contain_text("합성다")
+        expect(button(self.page, "priceBtns", "98,000원")).to_be_visible()
+        expect(button(self.page, "serviceBtns", "96,000원")).to_be_visible()
+        self.assertEqual(table_values(self.page, "#table1_summary", "전체(중복 부위 제외)")[:3],
+                         ["1명", "3행", "2일"])
+        self.assertEqual(self.errors, [])
+
+    def test_legacy_encoding_and_absent_cell(self):
+        for encoding in ["cp949", "utf-16"]:
+            with self.subTest(encoding=encoding):
+                self.page.goto(self.origin+"/analysis_ESWT.html")
+                open_xls(self.page, "synthetic-legacy.xls", html_xls(encoding))
+                self.check_summary("ESWT")
+        self.page.goto(self.origin+"/analysis_ESWT.html")
+        open_xls(self.page, "synthetic-short-row.xls", html_xls(missing_amount_cell=True))
+        expect(self.page.locator("#statusText")).to_contain_text("열 위치 미확인 2행 제외")
+        # A missing TD must never classify the following visit number as a 1-won treatment.
+        expect(button(self.page, "serviceBtns", "1원")).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
