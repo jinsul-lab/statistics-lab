@@ -1,0 +1,46 @@
+name: Verify published therapy analyzers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - analysis_ESWT.html
+      - analysis_DOSU.html
+      - assets/sheetjs-*/**
+      - .github/workflows/verify-therapy-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-therapy-pages
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Match published files to this commit
+        shell: bash
+        run: |
+          base=https://jinsul-lab.github.io/statistics-lab
+          files=(analysis_ESWT.html analysis_DOSU.html assets/sheetjs-*/xlsx.full.min.js)
+          for attempt in {1..36}; do
+            matched=true
+            for path in "${files[@]}"; do
+              if ! curl -fsSL --max-time 15 "$base/$path?verify=$GITHUB_SHA-$attempt" -o "$RUNNER_TEMP/published" || ! cmp -s "$path" "$RUNNER_TEMP/published"; then
+                matched=false
+                break
+              fi
+            done
+            if [[ "$matched" == true ]]; then
+              echo "Verified both published analyzers and their Excel parser at $GITHUB_SHA."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Published files did not match $GITHUB_SHA within the verification window." >&2
+          exit 1
