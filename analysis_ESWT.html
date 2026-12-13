@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <title>JINSUL - 비급여 분석 시스템 (v 1.2)</title>
+  <title>JINSUL - 비급여 분석 시스템 (v 1.3)</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script src="assets/sheetjs-0.20.3/xlsx.full.min.js"></script>
   <style>
@@ -168,16 +168,276 @@
       .mode-option{ flex:1; }
     }
 
+/* WORKHUB · 비급여 분석 1.3 — local styles only */
+:root {
+  --ink:#152f2a; --muted:#536963; --rule:#d8e2de; --paper:#fff;
+  --forest:#104d40; --pine:#0c6450; --mint:#e5f4ee;
+  --blue:var(--pine); --text:var(--ink); --gray:var(--muted); --border:var(--rule);
+  --edge:clamp(14px,3vw,40px); --page:1460px;
+  --ui:system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+*,*::before,*::after { box-sizing:border-box; }
+body,body * { font-family:var(--ui); }
+body {
+  background:#f3f6f5; color:var(--ink); font-size:14px; line-height:1.5;
+  font-variant-numeric:tabular-nums lining-nums; word-break:keep-all; overflow-wrap:anywhere;
+  min-height:100svh; letter-spacing:-.015em;
+}
+body [hidden],body .hidden { display:none !important; }
+::selection { background:#bee7d9; color:#092d23; }
+:where(button,input,select,a,[tabindex],summary):focus-visible,
+.mode-option:has(input:focus-visible),.drop-zone:focus-within {
+  outline:3px solid #087886; outline-offset:3px;
+}
+button,input,select { font:inherit; accent-color:var(--pine); }
+button { touch-action:manipulation; }
+button:disabled { cursor:not-allowed; opacity:.62; }
+
+/* Keep the report name and the selected modality together. */
+.watermark { display:none; }
+body > header {
+  display:flex; align-items:center; gap:24px; margin:0; text-align:left;
+  padding:19px max(var(--edge),calc((100% - var(--page)) / 2 + var(--edge)));
+  background:var(--paper); border-top:4px solid var(--forest); border-bottom:1px solid var(--rule);
+}
+body > header > img { width:108px; height:auto; object-fit:contain; filter:none; margin:0; }
+body > header > div:has(#appTitle) {
+  flex:1; min-width:0; display:grid !important; grid-template-columns:minmax(0,1fr) auto;
+  align-items:center; gap:3px 24px !important;
+}
+#appTitle { font-size:12px !important; font-weight:650 !important; color:var(--pine); letter-spacing:.02em; }
+#reportTitle { font-size:clamp(19px,1.65vw,25px) !important; line-height:1.3; letter-spacing:-.045em; color:var(--ink); }
+.version-tag { position:static; order:2; color:var(--muted); opacity:1; text-align:center; font-size:11px; margin:0 0 12px; }
+.mode-bar { grid-column:2; grid-row:1 / 3; margin:0; gap:12px; justify-content:flex-end; }
+.mode-text { color:var(--muted); font-weight:500; }
+#modeValue { font-weight:700; color:var(--forest); }
+.mode-switch { gap:3px; padding:4px; border-radius:10px; background:#eef3f1; box-shadow:none; backdrop-filter:none; }
+.mode-option { border-radius:7px; font-size:14px; font-weight:650; padding:9px 16px; min-height:40px; color:#35564c; }
+.mode-option:hover { background:#dcebe5; }
+.mode-option.active,.mode-option.active:hover { background:var(--forest); color:white; box-shadow:0 1px 2px #183c3220; font-weight:750; }
+.container { width:100%; max-width:var(--page); padding:18px var(--edge) 0; min-width:0; }
+.card,.miniCard,.dash-item,.proposalPanel,.followSummary,.filter-grid > div,.cards-grid > * { min-width:0; }
+.card {
+  margin-bottom:14px; padding:17px 18px; background:var(--paper); border:1px solid var(--rule);
+  border-radius:12px; box-shadow:0 1px 2px #213b3205;
+}
+.card h2,.modal-title { color:var(--ink); font-size:16px; font-weight:740; line-height:1.45; letter-spacing:-.035em; }
+.card h2 { margin:0 0 12px; padding:0; border:0; }
+.cardHeaderRow { flex-wrap:wrap; gap:8px; }
+.cardHeaderRow h2 { margin:0; }
+.cardHeaderRow + .collapseWrap:not(.collapsed) { margin-top:12px; }
+.card p { margin:6px 0; font-size:13px; }
+.muted,.miniSub,.followSummary .meta { color:var(--muted); font-size:12px; line-height:1.55; }
+
+/* Upload and an independent notice for duplicate files. */
+.container > .card:has(#dropZone) { padding:0; background:none; border:0; box-shadow:none; }
+.drop-zone {
+  position:relative; background:#fcfefd; border:1.5px dashed #75a495; border-radius:12px;
+  padding:18px 22px; color:var(--forest); min-height:84px; gap:14px; flex-direction:row;
+}
+.drop-zone:hover,.drop-zone.active { background:#e5f5ed; border-color:var(--pine); }
+.drop-zone::before {
+  content:"↑"; flex:none; display:grid; place-content:center; width:36px; height:36px;
+  background:#dcefe6; border-radius:10px; color:var(--pine); font-size:23px; font-weight:700; line-height:1;
+}
+#statusText { line-height:1.6; font-size:14px; min-width:0; overflow-wrap:anywhere; }
+body:has(#mainContent.hidden) .drop-zone { min-height:clamp(150px,24vh,232px); flex-direction:column; }
+body:has(#mainContent.hidden) #statusText { font-size:16px; }
+#duplicateHold {
+  margin:10px 0; padding:12px 15px; background:#fff6e5; color:#743e0b;
+  border:1px solid #e5bd86; border-left:4px solid #ad6015; border-radius:8px; line-height:1.6;
+}
+#duplicateHold button { border:1px solid #ad6d32; color:#703808; background:white; border-radius:7px; padding:7px 12px; cursor:pointer; }
+
+/* Dense but aligned metric strip. */
+.dashboard-grid {
+  display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:1px; border:1px solid var(--rule);
+  background:var(--rule); border-radius:12px; overflow:hidden; margin-bottom:14px;
+}
+.dash-item { display:flex; flex-direction:column; gap:3px; padding:15px 12px; border:0; border-radius:0; text-align:left; }
+.dash-item:first-child { background:#e7f5ee; }
+.dash-item > div:first-child { color:#3e5d53 !important; font-size:13px !important; font-weight:650; line-height:1.45; }
+.dash-item .val { margin-top:auto; color:var(--forest); font-size:clamp(21px,1.8vw,27px); line-height:1.35; font-weight:750; letter-spacing:-.035em; }
+.dash-item .sub { font-size:12px; line-height:1.45; min-height:1.45em; margin:0; }
+
+/* Single choice, exclusions and service prices have distinct visual states. */
+.filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; }
+.filter-grid > div { --accent:var(--pine); --tint:var(--mint); }
+.filter-grid > div + div { padding-left:18px; margin-left:18px; border-left:1px solid var(--rule); }
+.filter-grid > div:has(#excludeBtns) { --accent:#9b3d29; --tint:#fff0e9; }
+.filter-grid > div:has(#serviceBtns) { --accent:#275a83; --tint:#e9f2fb; }
+.filter-grid > div > div:first-child { font-size:13px !important; font-weight:700; color:var(--accent) !important; }
+#priceBtns,#excludeBtns,#serviceBtns { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding-block:3px 6px; }
+.price-btn,.toggleBtn,.btn {
+  margin:0; padding:7px 11px; min-height:36px; background:white; border:1px solid #adc1ba;
+  border-radius:7px; color:#25433a; cursor:pointer; font-size:13px; line-height:1.4; font-weight:600;
+  transition:background-color .12s,border-color .12s; box-shadow:none;
+}
+.price-btn.excl-btn { border-style:solid; }
+.price-btn:hover,.btn:hover,.toggleBtn:hover { background:var(--tint,var(--mint)); border-color:var(--accent,var(--pine)); }
+.filter-grid .price-btn.active { background:var(--accent); border-color:var(--accent); color:white; font-weight:700; box-shadow:none; }
+.filter-grid .price-btn.active::before { content:"✓ "; }
+#excludeBtns .excl-btn.active:not(:last-child)::before { content:"− "; }
+#excludeBtns .excl-btn:last-child,#serviceBtns .price-btn:not(.svc-btn) {
+  color:#405d55; background:#f1f5f3; border:1px dashed #8aa29a; font-weight:600;
+}
+#excludeBtns .excl-btn:last-child::before { content:none; }
+#excludeBtns .excl-btn:last-child:hover,#serviceBtns .price-btn:not(.svc-btn):hover { border-color:var(--ink); background:#e2ebe6; }
+.svc-rule {
+  display:flex; align-items:center; gap:9px; width:fit-content; cursor:pointer;
+  color:#25496a; background:#edf5fc; padding:8px 11px; margin:6px 0; border-radius:7px; font-weight:650; font-size:13px;
+}
+#svcExclude { flex:none; margin:0; width:18px; height:18px; accent-color:#275a83; }
+#svcImpact:not(:empty) { display:block; font-size:13px; color:#234e72; margin:6px 0; font-weight:620; }
+.toggleBtn,#freeToggleBtn { color:var(--forest); border-color:#86a99d; padding-inline:16px; }
+
+/* Keep each table scrollable in its own section, with the row label in view. */
+.cards-grid { gap:14px; align-items:start; }
+.cards-grid > .card { margin-bottom:0; }
+.cards-grid > .card:has(:is(#table1a,#table1a_avg,#table1b,#table1g,#table6,#table6_1,#table7,#table8,#table8r,#table8r2,#table9_1_container,#table10,#table11,#table12,#table13,#analysisText)) { grid-column:1 / -1; }
+.cards-grid > .card:has(#analysisText) { background:#fff !important; }
+.card [style*="overflow-x"],.table-scroll,#table13 {
+  max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-color:#8fafa3 #ebf0ee;
+  border-radius:7px; scroll-padding-inline-start:105px;
+}
+.card table,.card .mini-table {
+  width:100%; border-collapse:separate; border-spacing:0; table-layout:auto;
+  color:var(--ink); border-bottom:1px solid #c1d2cb; background:#fff;
+}
+.card :is(th,td),.card .mini-table :is(th,td) {
+  border:0; border-bottom:1px solid #e1e9e5; padding:8px 10px; font-size:13px; line-height:1.4;
+  font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap;
+}
+.card th { background:#194f43; color:white; font-weight:650; }
+.card th.total-col,.card th.avg-col { color:white; background:#103f35; }
+.card tbody tr { --row:#fff; }
+.card tbody tr:nth-child(even) { --row:#f6f9f8; }
+.card td { background:var(--row,#fff); }
+.card td.total-col,.card td.avg-col { background:#eaf4ef; color:var(--forest); font-weight:700; }
+.card tbody tr:hover td { background:#e3f2eb; }
+.card .total-row td { background:#deeee6; color:#0e473b; font-weight:750; border-top:1px solid #b7d3c6; }
+.card tr > :first-child:is(th,td) {
+  position:sticky; left:0; z-index:1; text-align:left; font-weight:650;
+  min-width:72px; max-width:190px; white-space:normal; box-shadow:inset -1px 0 #9eb5ac44;
+}
+.card td > [style*="font-size:10px"] { font-size:11px !important; }
+.card :is(#table1c,#table2) td:last-child { white-space:normal; }
+.subtablesGrid,#table9_1_container { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr)); gap:12px; }
+#table9_1_container > div { min-width:0; margin:0 !important; }
+.miniCard { padding:10px; border-radius:9px; border-color:var(--rule); }
+.miniTitle { font-size:14px; gap:8px; flex-wrap:wrap; }
+.card .mini-table :is(th,td) { padding:7px; font-size:12px; }
+.followSummary,.proposalPanel { background:#f4f8f6; border:1px solid var(--rule); border-radius:8px; }
+#analysisText { color:var(--ink) !important; font-size:14px !important; }
+footer { color:var(--muted); font-size:12px; padding:23px 110px 23px 18px; }
+#openMetricHelp { color:white; background:var(--forest); border:1px solid #104638; padding:10px 16px; box-shadow:0 3px 10px #14392a20; }
+#openMetricHelp:hover { background:#083b30; }
+.modal-overlay { background:#0e282296; }
+.modal { max-width:810px; max-height:88dvh; overscroll-behavior:contain; }
+.modal-header { z-index:2; border-color:var(--rule); padding:10px 18px; }
+.modal-close { color:var(--forest); background:#eef4f1; border-radius:8px; min-width:38px; min-height:38px; }
+.modal-body { padding:14px 22px 24px; color:var(--ink); font-size:14px; }
+.help-section h3 { font-size:16px; color:var(--pine); }
+
+@media(max-width:1270px) {
+  .dashboard-grid { grid-template-columns:repeat(20,minmax(0,1fr)); }
+  .dash-item { grid-column:span 4; padding:12px 14px; }
+  .dash-item:nth-child(n+6) { grid-column:span 5; }
+  .mode-bar { flex-direction:column-reverse; align-items:flex-end; gap:3px; }
+}
+@media(max-width:980px) {
+  .cards-grid,.filter-grid { grid-template-columns:minmax(0,1fr); }
+  .filter-grid > div + div { margin:12px 0 0; padding:12px 0 0; border-left:0; border-top:1px solid var(--rule); }
+  .dashboard-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dashboard-grid .dash-item { grid-column:auto; }
+  body > header { gap:14px; }
+  body > header > img { width:86px; }
+  .mode-option { font-size:13px; padding:8px 11px; }
+}
+@media(max-width:760px) {
+  body > header { flex-wrap:wrap; padding-block:13px; gap:7px; }
+  body > header > img { width:74px; }
+  body > header > div:has(#appTitle) { flex-basis:100%; grid-template-columns:minmax(0,1fr); }
+  .mode-bar { grid-column:auto; grid-row:auto; gap:5px; margin-top:8px; align-items:stretch; }
+  .mode-switch { width:100%; }
+  .mode-option { flex:1; white-space:normal; text-align:center; padding:8px 5px; min-height:40px; }
+  .mode-text { text-align:left; font-size:12px; }
+  .container { padding-top:12px; }
+  .card { padding:13px; }
+  .cards-grid { gap:12px; }
+  .card h2 { font-size:15px; }
+  .price-btn,.toggleBtn,.btn,.svc-rule { min-height:40px; }
+  .dashboard-grid .dash-item { padding:10px; }
+  .dash-item > div:first-child { font-size:12px !important; }
+  .dash-item .val { font-size:20px; }
+  .card :is(th,td) { font-size:12px; padding:9px 8px; }
+  .card tr > :first-child:is(th,td) { min-width:68px; max-width:108px; }
+  .drop-zone { padding:14px; }
+  .modal-overlay { padding:10px; }
+  .modal-body { padding:10px 15px 18px; }
+  #openMetricHelp { right:10px !important; bottom:max(10px,env(safe-area-inset-bottom)) !important; }
+}
+@media(max-width:430px) {
+  .dashboard-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dashboard-grid .dash-item:first-child { grid-column:1 / -1; flex-direction:row; align-items:center; gap:10px; flex-wrap:wrap; }
+  .dash-item:first-child .val { margin:0; }
+  .dash-item:first-child .sub { margin-left:auto; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .mode-option,.price-btn,.btn,.toggleBtn { transition:none; }
+}
+@media print {
+  @page { size:A4 landscape; margin:11mm; }
+  html,body { display:block; overflow:visible; background:white; min-height:0; }
+  body { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  body > header,.container { padding:0; max-width:none; width:100%; border:0; }
+  body > header { padding-bottom:10px; }
+  #reportTitle { font-size:15pt !important; }
+  .mode-switch,#openMetricHelp,.modal-overlay,.toggleBtn,#freeToggleBtn,.drop-zone,footer,.version-tag { display:none !important; }
+  .dashboard-grid { grid-template-columns:repeat(9,minmax(0,1fr)); break-inside:avoid; }
+  .dashboard-grid .dash-item,.dashboard-grid .dash-item:first-child { grid-column:auto; padding:6px; flex-direction:column; }
+  .dash-item .val { font-size:13pt; }
+  .dash-item .sub,.dash-item > div:first-child,.card p,.filter-grid > div > div { font-size:8pt !important; }
+  .filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .filter-grid > div + div { margin:0 0 0 12px; padding:0 0 0 12px; border:0; border-left:1px solid var(--rule); }
+  .price-btn,.svc-rule { min-height:0; padding:3px 6px; font-size:8pt; }
+  .cards-grid,.subtablesGrid,#table9_1_container { display:block; }
+  .card,.miniCard { box-shadow:none; border:0; border-radius:0; padding:0; margin:0 0 10px; }
+  .cards-grid > .card { margin-bottom:13px; }
+  .card h2,.miniTitle,.cardHeaderRow { break-after:avoid; margin:0 0 5px; font-size:11pt; }
+  .card [style*="overflow-x"],.table-scroll,#table13 { overflow:visible !important; border-radius:0; }
+  .card table,.card .mini-table { table-layout:fixed; }
+  .card table tr > :is(th,td),.card .mini-table tr > :is(th,td) {
+    position:static; width:auto !important; min-width:0; max-width:none; padding:4px; white-space:normal;
+    font-size:8pt; overflow-wrap:anywhere; color:#101b19; box-shadow:none;
+  }
+  .card table tr > th,.card table tr > th.total-col,.card table tr > th.avg-col { background:#e4ede9; color:#122c24; }
+  thead { display:table-header-group; }
+  tr,.miniCard,.proposalPanel,.followSummary li { break-inside:avoid; }
+}
+
+  .intro-note {color:var(--muted); text-align:center; font-size:13px; margin:10px 0 0;}
+  body:has(#mainContent:not(.hidden)) .intro-note,.mode-text{display:none}
+  @media screen and (min-width:1280px){.dash-item .sub{min-height:2.9em}}
+  .card [id^="table"] caption {color:var(--forest);}
+  .staff-card,.free-card-main {grid-column:1 / -1;}
+  .staff-card p {color:var(--muted);font-size:13px;}
+  #staffRange {color:var(--forest);font-weight:650;}
+  .staff-card table {min-width:740px;}
+  #filterNotice:not(:empty) {margin-top:9px;color:#925100;}
+  #table1c td {white-space:normal; min-width:146px; text-align:left;}
+  #table1c td:first-child {width:28%;}
+  @media print {.intro-note{display:none}.staff-card table{min-width:0;}}
   </style>
 </head>
 <body>
-  <div class="version-tag">v1.2</div>
-  <img src="jinsul-logo.png" class="watermark" alt="bg" />
+
+
   <header>
-    <img src="jinsul-logo.png" alt="logo" />
+    <img src="jinsul-logo.png" alt="JINSUL" />
     <div style="display:flex; flex-direction:column; gap:2px;">
-      <div id="appTitle" style="font-weight: 800; font-size: 14px;">JINSUL - 비급여 분석 시스템 (v 1.2)</div>
-      <div id="reportTitle" style="font-weight: bold; font-size: 18px;">비급여 치료 전략 분석 리포트</div>
+      <div id="appTitle" style="font-weight: 800; font-size: 14px;">JINSUL - 비급여 분석 시스템 (v 1.3)</div>
+      <div id="reportTitle" style="font-weight: bold; font-size: 18px;">비급여 치료 실적</div>
       <div class="mode-bar">
         <div id="modeText" class="mode-text">현재 모드: <span id="modeValue">-</span></div>
         <div id="modeControls" class="mode-switch" aria-label="모드 선택">
@@ -191,11 +451,12 @@
   <div class="container">
     <div class="card">
       <label class="drop-zone" id="dropZone" for="fileInput">
-        <strong id="statusText">데이터 업로드 (드래그/클릭)</strong>
+        <strong id="statusText">진설 엑셀을 끌어 놓거나 클릭해 선택하세요</strong>
         <input type="file" id="fileInput" class="file-hidden" accept=".csv, .xlsx, .xls" />
       </label>
+      <p class="intro-note">진설 ERP의 비급여 자료에서 2~3개월을 선택한 뒤 내려받은 XLS · XLSX · CSV 파일을 사용하세요. 파일은 브라우저 안에서만 분석합니다.</p>
     </div>
-
+    <div id="duplicateHold" role="alert" hidden></div>
     <div id="dashArea" class="dashboard-grid hidden">
       <div class="dash-item">
         <div style="font-size:12px;color:var(--gray);">신환 수</div>
@@ -228,7 +489,7 @@
         <div class="sub">치료일 기준</div>
       </div>
       <div class="dash-item">
-        <div style="font-size:12px;color:var(--gray);">가장 흔한 치료 횟수(최빈값)</div>
+        <div style="font-size:12px;color:var(--gray);">최빈 치료 횟수</div>
         <div id="v-modeV" class="val">-</div>
         <div id="v-modeV-sub" class="sub"></div>
       </div>
@@ -245,27 +506,33 @@
 </div>
 
     <div id="filterArea" class="card hidden">
-  <h2>치료 금액 선택</h2>
+  <h2>실적과 신환 분석 기준</h2>
   <div class="filter-grid">
     <div>
       <div style="font-size:13px;color:var(--gray);margin-bottom:6px;">포함할 신환 진입금액 (단일 선택)</div>
-      <div id="priceBtns"></div>
+      <div id="priceBtns"></div><div role="status" class="muted" id="filterNotice"></div>
     </div>
     <div>
       <div style="font-size:13px;color:var(--gray);margin-bottom:6px;">제외할 진입금액 (복수 선택)</div>
       <div id="excludeBtns"></div>
-      <div style="font-size:12px;color:var(--gray);margin-top:4px;">※ 제외된 금액으로 시작한 신환은 분석에서 제외됩니다.</div>
+      <div style="font-size:12px;color:var(--gray);margin-top:4px;">신환 진입금액은 해당 환자의 추적 통계에만 적용합니다. 시행 치료사별 실적은 서비스 금액 설정을 따릅니다.</div>
     </div>
     <div>
       <div style="font-size:13px;color:var(--gray);margin-bottom:6px;">서비스로 볼 치료 금액 (복수 선택)</div>
       <div id="serviceBtns"></div>
-      <div style="font-size:12px;color:var(--gray);margin-top:4px;">※ 선택 기간의 첫 치료일에 모든 표시금액이 선택 금액이면 서비스 시작으로 봅니다. 이후 다른 날짜에 선택하지 않은 양수 금액이 기록된 환자를 전환으로 셉니다.</div>
+      <label class="svc-rule"><input type="checkbox" id="svcExclude" checked />선택한 서비스 금액을 실적과 신환 분석에서 제외</label>
+      <output id="svcImpact" aria-live="polite"></output>
+      <div style="font-size:12px;color:var(--gray);margin-top:4px;">선택액과 일치하는 행만 제외하고 이후 일반 치료는 남깁니다. 제외 적용 시 미상·음수는 보류합니다. 전환은 원본에서 첫날 전체가 서비스이고 이후 방문일에 다른 양수가 확인된 경우입니다.</div>
     </div>
   </div>
 </div>
 
 <div id="mainContent" class="hidden">
       <div class="cards-grid">
+      <div class="card staff-card"><h2>치료사별 시행 실적</h2><p id="staffRange"></p>
+        <div style="overflow-x:auto"><table id="actualStaff" aria-label="치료사별 시행 실적"></table></div>
+        <p class="muted">치료한 날짜의 담당자에게 집계합니다. 재진만 있는 환자도 포함하며 전체 환자와 환자별 치료일은 중복을 뺍니다. 표시금액은 원본 행 기준이며 부위별로 중복될 수 있어 수납액과 다를 수 있습니다.</p>
+      </div>
       <div class="card"><h2>표 1. 부위별 치료 횟수</h2><div style="overflow-x:auto;"><table id="table1"></table></div></div>
 
       <div class="card"><h2>표 1-0. 신환 치료일과 부위 기록</h2>
@@ -290,7 +557,7 @@
       <div class="card"><h2>표 6. 연령대별 치료 횟수 및 비율</h2><div style="overflow-x:auto;"><table id="table6"></table></div></div>
       <div class="card"><h2>표 6-1. 연령대별 회차 도달률 (누적)</h2><div style="overflow-x:auto;"><table id="table6_1"></table></div></div>
 <div class="card"><h2>표 7. 치료 금액 구간별 핵심지표</h2><div style="overflow-x:auto;"><table id="table7"></table></div></div>
-      <div class="card"><h2>표 8. 치료사별 핵심지표</h2><div style="overflow-x:auto;"><table id="table8"></table></div></div>
+      <div class="card"><h2>표 8. 최초 신환 담당 치료사별 추적</h2><div style="overflow-x:auto;"><table id="table8"></table></div></div>
       <div class="card"><h2>표 8-1. 치료사별 신환/재진 예약 비율(선택 기간 신환 기준)</h2><div style="overflow-x:auto;"><table id="table8r"></table></div></div>
       <div class="card"><h2>표 8-2. 치료사별 신환/재진 예약 비율(기존 재진 포함)</h2><div style="overflow-x:auto;"><table id="table8r2"></table></div></div>
       <div class="card"><h2>표 9. 첫 치료 → 2회차 재방문 주기</h2><div style="overflow-x:auto;"><table id="table9"></table></div></div>
@@ -353,7 +620,7 @@
       if(!Object.hasOwn(MODE_LABEL, mode) || mode === selectedMode) return;
       if(records.length){
         filtersByMode.set(selectedMode, {include:selPVal, exclude:[...exclAmtSet],
-          otherExclude:[...exclAmtFreeSet], service:[...serviceAmtSet]});
+          otherExclude:[...exclAmtFreeSet], service:[...serviceAmtSet],omitService});
       }
       selectedMode = mode;
       applyModeToUI();
@@ -365,7 +632,7 @@
       if (mv) mv.textContent = MODE_LABEL[mode] || mode;
 
       const reportTitle = document.getElementById("reportTitle");
-      if (reportTitle) reportTitle.textContent = `비급여 치료 전략 분석 리포트 (${MODE_LABEL[mode] || mode})`;
+      if (reportTitle) reportTitle.textContent = `${mode==="DOSU"?"도수치료":"체외충격파"} 실적`;
 
       // Browser tab + app title (keep version as-is in the header)
       const appTitleEl = document.getElementById("appTitle");
@@ -486,6 +753,7 @@ function getDroppedFile(dt){
     // -----------------------------
     let rawRows = [];
     let records = [];     // row-level cleaned
+    let rawPatients=[], actualRows=[], omitService=true;
     let patientsAll = []; // patient-level aggregated (전체)
     let selPVal = -1;     // selected entry price
     let entryPriceList = [];
@@ -734,6 +1002,10 @@ function median(arr){
     let readVersion=0, pendingReader=null, servicePriceOptions=[], uploaded=null;
     function clearUpload(){
       filtersByMode.clear();
+      rawPatients=[];actualRows=[];omitService=true;
+      for(const id of ['filterNotice','staffRange','svcImpact','duplicateHold'])document.getElementById(id).replaceChildren();
+      document.getElementById('duplicateHold').hidden=true;
+      document.getElementById('svcExclude').checked=true;
       uploaded=null;rawRows=[];records=[];patientsAll=[];entryPriceList=[];amountListAll=[];amountListFree=[];servicePriceOptions=[];
       selPVal=-1;exclAmtSet.clear();exclAmtFreeSet.clear();serviceAmtSet.clear();
       for(const id of ['dashArea','filterArea','mainContent']) document.getElementById(id).classList.add('hidden');
@@ -921,23 +1193,22 @@ function median(arr){
     class UploadFormatError extends Error {}
     function refreshSelectedTreatment(){
       if(!records.length) return;
-      patientsAll=computePatientsFrom(records);
+      rawPatients=computePatientsFrom(records);
       const prices=values=>[...new Set(values.filter(v=>Number.isFinite(v)&&v>=0))].sort((a,b)=>a-b);
       const selected=records.filter(r=>isPrimary(r.typeRaw));
       servicePriceOptions=prices(selected.map(r=>r.amount));
-      amountListAll=prices(patientsAll.filter(p=>p.isNew).map(p=>p.entryPrice));
-      amountListFree=prices(patientsAll.filter(p=>p.freeStart).map(p=>p.freeEntryPrice));
       const saved=filtersByMode.get(getMode());
       selPVal=saved?.include ?? -1;
       exclAmtSet=new Set(saved?.exclude);
       exclAmtFreeSet=new Set(saved?.otherExclude);
       serviceAmtSet=new Set(saved?.service);
-      setFreeSectionExpanded(patientsAll.some(p=>p.freeStart));
-      rebuildDerived();buildPriceButtons();buildExcludeButtons();buildServiceButtons();renderAll();
+      omitService=saved?.omitService??true;
+      setFreeSectionExpanded(serviceAmtSet.size>0);
+      applyServiceRule();
       if(uploaded){
         const status=[uploaded.file,uploaded.sheet,'분석 '+records.length.toLocaleString()+'행'];
         if(uploaded.layoutExcluded) status.push('열 위치 미확인 '+uploaded.layoutExcluded+'행 제외');
-        if(uploaded.repeatedCopies>1) status.push('동일한 자료 구간이 최대 '+uploaded.repeatedCopies+'번 반복되어 원본 행을 모두 포함했습니다.');
+        if(uploaded.repeatedCopies>1) status.push('동일한 자료 구간이 최대 '+uploaded.repeatedCopies+'번 반복됩니다. 치료별 중복 여부를 확인하세요.');
         if(uploaded.excluded) status.push('환자·치료타입·방문일 미확인 '+uploaded.excluded+'행 제외');
         const unknownFlags=selected.filter(r=>!r.newFlag).length,unknownAmounts=selected.filter(r=>r.amount===null).length;
         if(!uploaded.hasFlags) status.push('신/재 열 없음 (신환 지표 미확인)');
@@ -1024,7 +1295,7 @@ function median(arr){
       return {patients:patients.size,days:days.size,rows:rows.length,rounds:markedRounds.size,roundUnknown,first,last};
     }
 
-    // Compare the full selected-treatment row sequence. A repeated pattern is only a warning.
+    // Compare the full selected-treatment row sequence. A repeated bundle blocks totals until the source is checked.
     function repeatedTreatmentBundle(rows){
       if(rows.length<4) return 1;
       const signatures=rows.map(r=>JSON.stringify([r.key,r.name,r.chart,r.therapist,r.sexAge,r.visitKey,
@@ -1122,9 +1393,9 @@ function median(arr){
           therapist:entry.therapist || '미상', entryRoom:entry.room || '', isNew:!!firstNew,
           firstPrimaryKey:entry.visitKey, primaryVisitCount:days.length,
           daysTo2:days.length>=2 ? Math.round((days[1]-days[0])/86400000) : null,
-          entryPrice:prices.length ? Math.max(...prices) : null,
+          entryPrice:prices.length!==entryRows.length ? null : prices.some(v=>v<0) ? -1 : Math.max(...prices),
           freeStart:firstRows.some(r=>toStr(r.newFlag).includes('기타')),
-          freeEntryPrice:firstPrices.length ? Math.max(...firstPrices) : null,
+          freeEntryPrice:firstPrices.length===firstRows.length && firstPrices.every(v=>v>=0) ? Math.max(...firstPrices) : null,
           hasInjection:cohortRows.some(r=>isInjection(r.typeRaw)),
           hasCompanion:cohortRows.some(r=>isCompanion(r.typeRaw)),
           rows:primaryRows, serviceRows:selected
@@ -1146,6 +1417,61 @@ function median(arr){
     }
     function followLabel(f){ return `${fmtPct(f.rate)} (${followCounts(f)})`; }
 
+        function applyServiceRule(){
+      const box=document.getElementById('svcExclude');
+      box.checked=omitService;
+      box.disabled=!serviceAmtSet.size;
+      const apply=omitService && serviceAmtSet.size>0;
+      const selected=records.filter(r=>isPrimary(r.typeRaw));
+      const valid=r=>Number.isFinite(r.amount)&&r.amount>=0;
+      const marked=selected.filter(r=>serviceAmtSet.has(r.amount));
+      const hold=selected.filter(r=>!valid(r));
+      const keep=r=>valid(r)&&!serviceAmtSet.has(r.amount);
+      actualRows=apply?selected.filter(keep):selected;
+      patientsAll=apply?computePatientsFrom(records.filter(r=>!isPrimary(r.typeRaw)||keep(r))):rawPatients;
+      const prices=values=>[...new Set(values.filter(v=>Number.isFinite(v)&&v>=0))].sort((a,b)=>a-b);
+      amountListAll=prices(patientsAll.filter(p=>p.isNew).map(p=>p.entryPrice));
+      amountListFree=prices(patientsAll.filter(p=>p.freeStart).map(p=>p.freeEntryPrice));
+      const info=['원본 '+fmtCount(selected.length,'행')];
+      if(serviceAmtSet.size)info.push('서비스 '+fmtCount(marked.length,'행')+'('+fmtMoney(marked.reduce((a,r)=>a+r.amount,0))+') '+(apply?'제외':'포함'));
+      if(hold.length)info.push('미상·음수 '+fmtCount(hold.length,'행')+(apply?' 보류':' 포함'));
+      info.push('실적 '+fmtCount(actualRows.length,'행'));
+      document.getElementById('svcImpact').textContent=info.join(' · ');
+      if(serviceAmtSet.size)setFreeSectionExpanded(true);
+      rebuildDerived();buildPriceButtons();buildExcludeButtons();buildServiceButtons();renderAll();
+    }
+    document.getElementById('svcExclude').addEventListener('change',e=>{
+      omitService=e.currentTarget.checked;
+      applyServiceRule();
+    });
+
+    function renderActualStaff(){
+      const groups=new Map();
+      for(const r of actualRows){
+        const key=r.therapist||'미상';
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(r);
+      }
+      function metric(label,rows){
+        const scope=treatmentScope(rows);
+        const prices=rows.filter(r=>Number.isFinite(r.amount)&&r.amount>=0);
+        return {staff:label,rows:fmtCount(scope.rows,'행'),patients:fmtCount(scope.patients,'명'),
+          days:fmtCount(scope.days,'일'),mean:fmtFloat(scope.days/scope.patients),
+          share:fmtPct(scope.rows/actualRows.length),
+          listed:prices.length===rows.length&&rows.length?fmtMoney(prices.reduce((s,r)=>s+r.amount,0)):'—'};
+      }
+      const lines=[...groups].sort((a,b)=>b[1].length-a[1].length || a[0].localeCompare(b[0],'ko')).map(([who,rows])=>metric(who,rows));
+      lines.push({...metric('총 합계',actualRows),_rowClass:'total-row'});
+      renderSimpleTable('actualStaff',[{k:'staff',l:'시행 치료사'},{k:'rows',l:'치료 행'},{k:'share',l:'행 비중'},
+        {k:'patients',l:'고유 환자'},{k:'days',l:'환자별 치료일 합계'},{k:'mean',l:'1인당 치료일'},{k:'listed',l:'행별 표시금액 합계'}],lines);
+      const src=selectedSourceCoverage();
+      const day=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit'});
+      document.getElementById('staffRange').textContent=MODE_LABEL[getMode()]+' · '+
+        (src.first===null?'해당 치료 기록 없음':day.format(src.first)+' ~ '+day.format(src.last))+' · '+
+        document.getElementById('svcImpact').textContent+
+        (actualRows.some(r=>!r.chart)?' · 차트번호가 없으면 이름·성별연령·치료사로 구분해 담당자 변경 시 중복될 수 있습니다.':'');
+    }
+
     function buildServiceButtons(){
       const box = document.getElementById('serviceBtns');
       if(!box) return;
@@ -1153,14 +1479,13 @@ function median(arr){
 
       const mkBtn = (label, val) => {
         const b = document.createElement('button');
+        b.setAttribute('aria-pressed',String(serviceAmtSet.has(val)));
         b.className = 'price-btn svc-btn' + (serviceAmtSet.has(val) ? ' active' : '');
         b.textContent = label;
         b.onclick = () => {
           if(serviceAmtSet.has(val)) serviceAmtSet.delete(val);
           else serviceAmtSet.add(val);
-          buildServiceButtons();
-          renderAll();
-          replaceZeroIndicators();
+          applyServiceRule();
         };
         return b;
       };
@@ -1172,9 +1497,7 @@ function median(arr){
       clear.textContent = '선택 해제';
       clear.onclick = () => {
         serviceAmtSet = new Set();
-        buildServiceButtons();
-        renderAll();
-        replaceZeroIndicators();
+        applyServiceRule();
       };
       box.appendChild(clear);
 
@@ -1218,7 +1541,12 @@ function rebuildDerived(){
   )).sort((a,b)=>a-b);
 
   // 선택 금액이 더 이상 존재하지 않으면 '전체'로 복귀
-  if(selPVal !== -1 && !entryPriceList.includes(selPVal)) selPVal = -1;
+  const notice=document.getElementById('filterNotice');
+  notice.textContent='';
+  if(selPVal!==-1 && !entryPriceList.includes(selPVal)){
+    notice.textContent=fmtMoney(selPVal)+'에 해당하는 신환이 남지 않아 전체로 변경했습니다.';
+    selPVal=-1;
+  }
 }
 
 
@@ -1235,6 +1563,7 @@ function buildPriceButtons(){
         b.textContent = label;
         b.onclick = () => {
           selPVal = val;
+          document.getElementById('filterNotice').textContent='';
           document.querySelectorAll('.sel-btn').forEach(x => x.classList.remove('active'));
           b.classList.add('active');
           renderAll();
@@ -1297,9 +1626,7 @@ function buildPriceButtons(){
         rebuildDerived();
         buildPriceButtons();
         buildExcludeButtons();
-        buildServiceButtons();
-        renderAll();
-      replaceZeroIndicators();
+        applyServiceRule();
       };
       box.appendChild(clearBtn);
     }
@@ -1691,6 +2018,15 @@ function buildPriceButtons(){
     // 5) 메인 렌더
     // -----------------------------
     function renderAll(){
+      const duplicate=document.getElementById('duplicateHold');
+      const copies=selectedSourceCoverage().repeat;
+      duplicate.hidden=copies<=1;
+      if(copies>1){
+        for(const id of ['filterArea','dashArea','mainContent'])document.getElementById(id).classList.add('hidden');
+        duplicate.textContent=MODE_LABEL[getMode()]+'의 동일한 자료가 '+copies+'회 반복되어 집계를 보류했습니다. 원본 구간을 한 번만 내보내 다시 선택하세요.';
+        return;
+      }
+      renderActualStaff();
       document.getElementById('dashArea').classList.remove('hidden');
       document.getElementById('mainContent').classList.remove('hidden');
 
@@ -1699,7 +2035,7 @@ function buildPriceButtons(){
         p.serviceRows.some(r=>/신환|재진|기타/.test(toStr(r.newFlag))));
       for(const card of document.querySelectorAll('#mainContent .cards-grid > .card')){
         const independent = card.matches('.free-card-main,.free-card-extra') ||
-          card.querySelector('#analysisText,#table8r2,#table1_summary');
+          card.querySelector('#analysisText,#table8r2,#table1_summary,#actualStaff');
         card.classList.toggle('hidden', missingCohort && !independent);
       }
       if(missingCohort){
@@ -1731,7 +2067,7 @@ function buildPriceButtons(){
       const medV = median(shockCounts);
       const modeV = modeInfo(shockCounts);
 
-      const observedEnd = records.reduce((end,r)=>Number.isFinite(r.visitKey) &&
+      const observedEnd = records.filter(r=>isPrimary(r.typeRaw)).reduce((end,r)=>Number.isFinite(r.visitKey) &&
         (end===null || r.visitKey>end) ? r.visitKey : end, null);
       const f3 = followUp(cohort, 3, observedEnd);
       const f7 = followUp(cohort, 7, observedEnd);
@@ -2038,48 +2374,27 @@ renderMatrix('table5', visitBins, ageCols, (bin, age)=> (keepMat.get(bin)?.get(a
 
 
       // 표 7: 치료 금액 구간별 핵심지표
-      const actPatients = cohort;
-      const priceSet = Array.from(new Set(
-        actPatients.filter(p=>p.isNew)
-          .map(p=>p.entryPrice)
-          .filter(v=>isFinite(v) && v>0)
-      )).sort((a,b)=>a-b);
-
-      const t7 = [];
-      let totN = 0, totC2 = 0, totC3 = 0, totInj = 0, totShock = 0;
-
-      priceSet.forEach(price=>{
-        const ps = actPatients.filter(p=>p.isNew && p.entryPrice===price);
-        const n0 = ps.length;
-        const c2 = ps.filter(p=>p.primaryVisitCount>=2).length;
-        const c3 = ps.filter(p=>p.primaryVisitCount>=3).length;
-        const inj = ps.filter(p=>p.hasInjection).length;
-        const shockSum = ps.reduce((a,p)=>a+p.primaryVisitCount,0);
-        const avgT = n0 ? (shockSum/n0) : 0;
-
-        totN += n0; totC2 += c2; totC3 += c3; totInj += inj; totShock += shockSum;
-
-        t7.push({
-          '치료금액': price.toLocaleString()+'원',
-          '신환수': n0,
-          '2회차 전환율': n0 ? fmtPct(c2/n0) : '-',
-          '3회차 도달률': n0 ? fmtPct(c3/n0) : '-',
-          '주사병행': n0 ? fmtPct(inj/n0) : '-',
-          '평균치료': n0 ? avgT.toFixed(2) : '—'
-        });
-      });
-
-      if(priceSet.length){
-        t7.push({
-          _rowClass: 'total-row',
-          '치료금액': '총 합계',
-          '신환수': totN,
-          '2회차 전환율': totN ? fmtPct(totC2/totN) : '-',
-          '3회차 도달률': totN ? fmtPct(totC3/totN) : '-',
-          '주사병행': totN ? fmtPct(totInj/totN) : '-',
-          '평균치료': totN ? (totShock/totN).toFixed(2) : '—'
-        });
+      
+      // Include zero and show missing or negative entry amounts separately.
+      // The total is independently derived from the selected new patients.
+      const priceGroups=new Map();
+      for(const p of cohort){
+        const amount=p.entryPrice;
+        const group=!Number.isFinite(amount)?'금액 미확인':amount<0?'음수·환불 확인':amount;
+        if(!priceGroups.has(group))priceGroups.set(group,[]);
+        priceGroups.get(group).push(p);
       }
+      function priceSummary(label,ps){
+        const count=ps.length;
+        const rate=predicate=>count?fmtPct(ps.filter(predicate).length/count):'—';
+        return {'치료금액':label,'신환수':count,'2회차 전환율':rate(p=>p.primaryVisitCount>=2),
+          '3회차 도달률':rate(p=>p.primaryVisitCount>=3),'주사병행':rate(p=>p.hasInjection),
+          '평균치료':count?(ps.reduce((n,p)=>n+p.primaryVisitCount,0)/count).toFixed(2):'—'};
+      }
+      const t7=[...priceGroups].sort(([a],[b])=>typeof a==='number'?(typeof b==='number'?a-b:-1):
+        typeof b==='number'?1:a.localeCompare(b,'ko')).map(([key,ps])=>
+          priceSummary(typeof key==='number'?key.toLocaleString('ko-KR')+'원':key,ps));
+      t7.push({...priceSummary('총 합계',cohort),_rowClass:'total-row'});
 
       renderSimpleTable('table7',
         [{k:'치료금액',l:'치료 금액',w:110},{k:'신환수',l:'신환수'},
@@ -2428,20 +2743,34 @@ function _svcLabel(){
 }
 
 function _serviceInfo(p){
-  const firstKey = p.serviceRows[0].visitKey;
-  const firstRows = p.serviceRows.filter(r=>r.visitKey===firstKey);
-  const start = firstRows.every(r=>Number.isFinite(r.amount) && serviceAmtSet.has(r.amount));
-  if(!start) return {serviceStart:false};
-  const paid = p.serviceRows.find(r=>r.visitKey>firstKey && Number.isFinite(r.amount) &&
-    r.amount>0 && !serviceAmtSet.has(r.amount));
-  const flags = paid ? new Set(p.serviceRows.filter(r=>r.visitKey===paid.visitKey &&
-    Number.isFinite(r.amount) && r.amount>0 && !serviceAmtSet.has(r.amount)).map(r=>toStr(r.newFlag))) : new Set();
-  const flag = flags.size===1 ? [...flags][0] : '';
-  const therapists = new Set(firstRows.map(r=>r.therapist || '미상'));
-  return {serviceStart:true, converted:!!paid, firstRows,
-    therapist:therapists.size===1 ? [...therapists][0] : '복수 치료사',
-    conversionTo:flag.includes('신환') ? '신환' : flag.includes('재진') ? '재진' : '기타·미확인',
-    daysToPaid:paid ? Math.round((paid.visitKey-firstKey)/86400000) : null};
+  const rows=p.serviceRows;
+  if(!rows.length)return {serviceStart:false,unknownStart:true};
+  const firstKey=rows[0].visitKey;
+  const firstRows=rows.filter(r=>r.visitKey===firstKey);
+  const unknown=r=>!Number.isFinite(r.amount);
+  const signed=r=>Number.isFinite(r.amount)&&r.amount<0;
+  const selected=r=>Number.isFinite(r.amount)&&r.amount>=0&&serviceAmtSet.has(r.amount);
+  const other=r=>Number.isFinite(r.amount)&&r.amount>=0&&!selected(r);
+  // A known non-service amount disqualifies a mixed first day. An unverified
+  // credit or a missing price can never establish a service start.
+  if(firstRows.some(signed))return {serviceStart:false,unknownStart:true};
+  if(firstRows.some(other))return {serviceStart:false,mixedStart:firstRows.some(selected)};
+  if(firstRows.some(unknown))return {serviceStart:false,unknownStart:true};
+  const later=rows.filter(r=>r.visitKey>firstKey);
+  const paid=later.find(r=>r.amount>0&&other(r));
+  const unknownOutcome=later.some(signed)||(!paid&&later.some(unknown));
+  const converted=!!paid&&!unknownOutcome;
+  const dated=converted&&!later.some(r=>r.visitKey<paid.visitKey&&unknown(r));
+  const flags=new Set(dated?later.filter(r=>r.visitKey===paid.visitKey&&r.amount>0&&other(r))
+    .map(r=>toStr(r.newFlag).trim()):[]);
+  const flag=flags.size===1?[...flags][0]:'';
+  const therapists=new Set(firstRows.map(r=>r.therapist||'미상'));
+  const ages=new Set(firstRows.map(r=>r.ageBucket||'미상'));
+  return {serviceStart:true,firstRows,converted,unknownOutcome,
+    therapist:therapists.size===1?[...therapists][0]:'복수 치료사',
+    age:ages.size===1?[...ages][0]:'미상',
+    conversionTo:flag.includes('신환')!==flag.includes('재진')?(flag.includes('신환')?'신환':'재진'):'기타·미확인',
+    daysToPaid:dated?Math.round((paid.visitKey-firstKey)/86400000):null};
 }
 
 function renderServiceConversionTables(){
@@ -2454,114 +2783,52 @@ function renderServiceConversionTables(){
   }
   cards.forEach(el=>el.style.display='');
 
-  const actAll = patientsAfterFreeExclusion();
-  const infoMap = new Map(actAll.map(p=>[p.key,_serviceInfo(p)]));
-  const svcAll = actAll.filter(p=>infoMap.get(p.key).serviceStart);
-  const svcN = svcAll.length;
-  const svcConv = svcAll.filter(p => infoMap.get(p.key).converted);
-  const svcConvN = svcConv.length;
-  const svcRate = svcN ? (svcConvN / svcN) : 0;
-
-  const toNew = svcConv.filter(p => (infoMap.get(p.key).conversionTo||'').includes('신환')).length;
-  const toRe  = svcConv.filter(p => (infoMap.get(p.key).conversionTo||'').includes('재진')).length;
-
-  const daysArr = svcConv.map(p => infoMap.get(p.key).daysToPaid).filter(v=>isFinite(v) && v>=0);
-  const avgDays = daysArr.length ? (daysArr.reduce((a,b)=>a+b,0)/daysArr.length) : null;
-  const medDays = daysArr.length ? median(daysArr) : null;
-  const minDays = daysArr.length ? Math.min(...daysArr) : null;
-  const maxDays = daysArr.length ? Math.max(...daysArr) : null;
-
-  renderKeyValueTable('table1c', [
-    {k:'서비스 금액 선택', v: _svcLabel()},
-    {k:'서비스 시작(기간 내 첫 치료일 표시금액 기준)', v: `${fmtCount(svcN,'명')}`},
-    {k:'서비스 → 유료 전환율', v: svcN ? `${fmtPct(svcRate)}` : '-'},
-    {k:'전환 인원', v: `${fmtCount(svcConvN,'명')}`},
-    {k:'전환 유형', v: `신환 ${fmtCount(toNew,'명')} / 재진 ${fmtCount(toRe,'명')} / 기타·미확인 ${fmtCount(svcConvN-toNew-toRe,'명')}`},
-    {k:'전환까지 소요일(방문일)', v: daysArr.length ? `평균 ${avgDays.toFixed(1)}일 / 중간 ${medDays}일 (최소 ${minDays}~최대 ${maxDays})` : '-'}
-  ]);
-
-  setFreeSectionExpanded(freeExpanded);
-
-  // 연령대별
-  const ageRows = [];
-  AGE_BUCKETS.forEach(a=>{
-    const ps = svcAll.filter(p => (p.ageBucket||'미상')===a);
-    const fn = ps.length;
-    const cn = ps.filter(p=>infoMap.get(p.key).converted).length;
-    ageRows.push({
-      '연령대': a,
-      '서비스 시작': `${fmtCount(fn,'명')}`,
-      '전환': `${fmtCount(cn,'명')}`,
-      '전환율': fn ? fmtPct(cn/fn) : '-'
-    });
-  });
-  const total = {_rowClass:'total-row','서비스 시작':fmtCount(svcN,'명'),'전환':fmtCount(svcConvN,'명'),
-    '전환율':fmtPct(svcConvN/svcN)};
-  ageRows.push({...total,'연령대':'총 합계'});
-  renderSimpleTable('table1d', [
-    {k:'연령대',l:'연령대',w:90},
-    {k:'서비스 시작',l:'서비스 시작'},
-    {k:'전환',l:'전환'},
-    {k:'전환율',l:'전환율'}
-  ], ageRows);
-
-  // 부위별
-  // (Fix) PARTS is block-scoped in other render functions; use a safe local list here to avoid ReferenceError.
-  const _PARTS_LOCAL = (typeof _PARTS_FOR_SERVICE !== 'undefined' && Array.isArray(_PARTS_FOR_SERVICE) && _PARTS_FOR_SERVICE.length)
-    ? _PARTS_FOR_SERVICE
-    : ['목','등','허리','어깨','팔꿈치','손목/손','골반/고관절','무릎','발목/발','기타'];
-  const partMap = new Map(_PARTS_LOCAL.map(p=>[p,{svc:0, conv:0}]));
-  const addPart = (part, isConv)=>{
-    const k = _PARTS_LOCAL.includes(part) ? part : (part==='(미기입)' ? '(미기입)' : '기타');
-    if(!partMap.has(k)) partMap.set(k,{svc:0,conv:0});
-    const o = partMap.get(k);
-    o.svc += 1;
-    if(isConv) o.conv += 1;
+  const actAll=rawPatients;
+  const info=actAll.map(p=>_serviceInfo(p)),starts=info.filter(x=>x.serviceStart);
+  const converted=starts.filter(x=>x.converted);
+  const count=items=>fmtCount(items.length,'명');
+  const totals=items=>{
+    const pending=items.filter(x=>x.unknownOutcome).length;
+    const decided=items.length-pending;
+    const paid=items.filter(x=>x.converted).length;
+    return {'서비스 시작':count(items),'전환 미확인':fmtCount(pending,'명'),
+      '판정 가능':fmtCount(decided,'명'),'전환':fmtCount(paid,'명'),'전환율':decided?fmtPct(paid/decided):'—'};
   };
-  svcAll.forEach(p=>{
-    const baseRows = infoMap.get(p.key).firstRows;
-    let parts = [];
-    baseRows.forEach(r=>{ parts = parts.concat(extractParts(r.part)); });
-    const uniq = Array.from(new Set(parts.length?parts:['(미기입)']));
-    const isConv = infoMap.get(p.key).converted;
-    uniq.forEach(pt=>addPart(pt, isConv));
-  });
-  const partRows = Array.from(partMap.entries()).map(([pt,o])=>({
-    '부위': pt,
-    '서비스 시작': `${fmtCount(o.svc,'명')}`,
-    '전환': `${fmtCount(o.conv,'명')}`,
-    '전환율': o.svc ? fmtPct(o.conv/o.svc) : '-'
-  }));
-  partRows.push({...total,'부위':'총 합계(고유 환자)'});
-  renderSimpleTable('table1e', [
-    {k:'부위',l:'부위',w:110},
-    {k:'서비스 시작',l:'서비스 시작'},
-    {k:'전환',l:'전환'},
-    {k:'전환율',l:'전환율'}
-  ], partRows);
-
-  // 치료사별
-  const therMap = new Map();
-  svcAll.forEach(p=>{
-    const t = infoMap.get(p.key).therapist;
-    if(!therMap.has(t)) therMap.set(t,{svc:0,conv:0});
-    const o = therMap.get(t);
-    o.svc += 1;
-    if(infoMap.get(p.key).converted) o.conv += 1;
-  });
-  const therRows = Array.from(therMap.entries()).sort((a,b)=>a[0].localeCompare(b[0],'ko')).map(([t,o])=>({
-    '치료사': t,
-    '서비스 시작': `${fmtCount(o.svc,'명')}`,
-    '전환': `${fmtCount(o.conv,'명')}`,
-    '전환율': o.svc ? fmtPct(o.conv/o.svc) : '-'
-  }));
-  therRows.push({...total,'치료사':'총 합계'});
-  renderSimpleTable('table1f', [
-    {k:'치료사',l:'치료사',w:90},
-    {k:'서비스 시작',l:'서비스 시작'},
-    {k:'전환',l:'전환'},
-    {k:'전환율',l:'전환율'}
-  ], therRows);
+  const all=totals(starts);
+  const days=converted.map(x=>x.daysToPaid).filter(Number.isFinite);
+  const average=days.length?days.reduce((a,b)=>a+b,0)/days.length:0;
+  const destination=label=>count(converted.filter(x=>x.conversionTo===label));
+  renderKeyValueTable('table1c',[
+    {k:'서비스 금액 선택',v:_svcLabel()},
+    {k:'집계 범위',v:'선택 치료의 원본 전체 · 신환 진입금액 포함·제외, 기타 제외 및 실적용 서비스 제외와 독립적으로 집계합니다.'},
+    {k:'시작 미확인',v:count(info.filter(x=>x.unknownStart))+' · 첫날 금액 미상 또는 음수'},
+    {k:'첫날 서비스·일반 혼합',v:count(info.filter(x=>x.mixedStart))+' · 시작 인원에서 제외'},
+    {k:'서비스 시작(기간 내 첫 치료일 표시금액 기준)',v:all['서비스 시작']},
+    {k:'전환 미확인',v:all['전환 미확인']+' · 후속 금액이 불분명하거나 음수·환불 확인이 필요한 경우'},
+    {k:'서비스 → 유료 전환율',v:all['전환율']+' ('+all['전환']+' / 판정 가능 '+all['판정 가능']+')'},
+    {k:'전환 인원',v:all['전환']},
+    {k:'전환 유형',v:'신환 '+destination('신환')+' / 재진 '+destination('재진')+' / 기타·미확인 '+destination('기타·미확인')},
+    {k:'전환까지 소요일(방문일)',v:days.length?'평균 '+average.toFixed(1)+'일 / 중간 '+median(days)+'일 (최소 '+Math.min(...days)+'~최대 '+Math.max(...days)+'일) · 일자 확인 '+count(days):'—'},
+    {k:'해석 기준',v:'첫날의 담당 치료사에 귀속합니다. 이후 다른 날의 미선택 양수 표시금액을 추적하며 실제 수납 여부는 확인할 수 없습니다.'},
+    {k:'차트번호 미확인',v:count(actAll.filter(p=>!p.chart))+' · 이름·성별연령·치료사 조합으로 구분하므로 담당자 변경 추적에 한계가 있습니다.'}
+  ]);
+  setFreeSectionExpanded(freeExpanded);
+  function breakdown(id,label,initial,getGroups,totalLabel){
+    const groups=new Map(initial.map(key=>[key,[]]));
+    for(const x of starts){
+      for(const key of new Set(getGroups(x))){
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(x);
+      }
+    }
+    const tableRows=[...groups].map(([key,items])=>({[label]:key,...totals(items)}));
+    if(!initial.length)tableRows.sort((a,b)=>a[label].localeCompare(b[label],'ko'));
+    tableRows.push({_rowClass:'total-row',[label]:totalLabel,...all});
+    renderSimpleTable(id,[{k:label,l:label,w:110},...Object.keys(all).map(k=>({k,l:k}))],tableRows);
+  }
+  breakdown('table1d','연령대',AGE_BUCKETS,x=>[x.age],'총 합계');
+  breakdown('table1e','부위',_PARTS_FOR_SERVICE,x=>x.firstRows.flatMap(r=>extractParts(r.part)),'총 합계(고유 환자)');
+  breakdown('table1f','치료사',[],x=>[x.therapist],'총 합계');
 }
 
 // -----------------------------
@@ -2578,9 +2845,9 @@ function renderMetricHelp(){
     ['선택 기간 신환 기준(cohort)', '선택 기간에 해당 치료의 신환 표시가 확인된 환자. 첫 신환 기록일부터 같은 치료의 서로 다른 날짜를 셉니다.'],
     ['도달률(누적)', '예) 4회차 도달률 = 4회차 이상 도달한 환자 비율.'],
     ['재방문율(D+3/7/14)', '마지막 확인일까지 첫 신환 치료 후 3·7·14일을 관찰할 수 있는 신환 중, 정해진 기한 안에 같은 치료를 다시 받은 환자의 비율입니다.'],
-    ['치료 진입금액', '선택 치료의 첫 신환 날짜에 기록된 표시금액을 사용합니다. 금액이 여러 개면 그날 확인된 최대 금액을 사용합니다.'],
+    ['치료 진입금액', '선택 치료의 첫 신환 날짜에 기록된 표시금액을 사용합니다. 당일 금액이 모두 확인되면 최댓값을 사용합니다. 누락 또는 음수는 별도로 표시합니다.'],
     ['서비스 금액', '사용자가 서비스로 지정한 원본 표시금액입니다.'],
-    ['서비스 → 유료 전환', '선택 기간의 첫 치료일 표시금액이 모두 서비스 금액인 환자 중 이후 날짜에 다른 양수 표시금액이 기록된 비율입니다. 실수납 여부는 이 자료에서 확인할 수 없습니다.'],
+    ['서비스 → 유료 전환', '첫 치료일의 표시금액이 모두 선택액인 환자 가운데 전환을 판정할 수 있는 사람을 분모로 삼습니다. 이후 다른 날의 미선택 양수 금액을 전환으로 세며 후속 음수나 전환 근거가 없는 금액 미상은 별도 보류합니다. 실수납 여부는 이 자료에서 확인할 수 없습니다.'],
     ['예약 O/X', '같은 치료·환자·치료사·날짜를 한 방문으로 묶습니다. 예약 비율은 O/(O+X)이며 O와 X가 함께 기록된 방문은 O로 셉니다. 둘 다 확인되지 않으면 분모에서 제외합니다. 표 8-1은 신환 첫 치료일과 이후 날짜, 표 8-2는 원본 신환·재진 표시로 구분합니다. 예약 후 실제 내원 여부는 이 표에서 확인할 수 없습니다.'],
     ['전환율', '특정 조건(A)을 만족한 대상 중 B로 넘어간 비율. 예) 2회차 전환율 = 신환 중 2회차 이상 방문한 비율.'],
     ['중앙값(중간값)', '정렬했을 때 가운데 값(극단값 영향이 적음).'],
