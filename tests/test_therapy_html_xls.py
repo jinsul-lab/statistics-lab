@@ -77,12 +77,18 @@ def won(value):
     return f"{value:,}원"
 
 
-def open_xls(page, name, content):
+def open_xls(page, name, content, *, repeated=False):
     with page.expect_file_chooser() as dialog:
         page.locator("#dropZone").click()
     dialog.value.set_files({"name": name, "mimeType": "application/vnd.ms-excel", "buffer": content})
     expect(page.locator("#statusText")).to_contain_text(name)
-    expect(page.locator("#dashArea")).to_be_visible()
+    if repeated:
+        expect(page.locator("#duplicateHold")).to_be_visible()
+        expect(page.locator("#dashArea")).to_be_hidden()
+        expect(page.locator("#mainContent")).to_be_hidden()
+    else:
+        expect(page.locator("#duplicateHold")).to_be_hidden()
+        expect(page.locator("#dashArea")).to_be_visible()
 
 
 def button(page, group, name):
@@ -202,14 +208,16 @@ class HtmlXlsReport(unittest.TestCase):
                     expect(button(self.page, group, label)).to_have_count(0)
         self.assertEqual(self.errors, [])
 
-    def test_repeated_export_keeps_rows_and_unique_days(self):
+    def test_repeated_export_holds_totals_until_replaced(self):
         self.page.goto(self.origin+"/analysis_ESWT.html")
-        open_xls(self.page, "synthetic-repeated.xls", html_xls(copies=3))
-        expect(self.page.locator("#partSourceScope")).to_contain_text("원본 42행 · 환자 7명 · 환자별 치료일 합계 12일")
+        open_xls(self.page, "synthetic-repeated.xls", html_xls(copies=3), repeated=True)
         expect(self.page.locator("#statusText")).to_contain_text("3번 반복")
-        expect(self.page.locator("#partRepeatNotice")).to_contain_text("3번 반복")
+        expect(self.page.locator("#duplicateHold")).to_contain_text("3회 반복")
+        expect(self.page.locator("#actualStaff tr")).to_have_count(0)
+        open_xls(self.page, "synthetic-single.xls", html_xls(copies=1))
+        expect(self.page.locator("#partSourceScope")).to_contain_text("원본 14행 · 환자 7명 · 환자별 치료일 합계 12일")
         total = table_values(self.page, "#table1_summary", "전체(중복 부위 제외)")
-        self.assertEqual(total[:3], ["6명", "36행", "10일"])
+        self.assertEqual(total[:3], ["6명", "12행", "10일"])
         self.assertEqual(self.errors, [])
 
     def test_merged_headers_and_rowspans(self):
