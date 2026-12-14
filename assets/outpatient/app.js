@@ -147,6 +147,11 @@
     b.setAttribute('aria-pressed',String(!!opts[key]));return b;
   }
   const data=k=>ClinicTables[k](result,opts);
+  const gaps=(room='')=>ClinicCarm.gaps(result.shotRows,result.hasCarm,room);
+  const intervalSheet=()=>{
+    const g=gaps();
+    return [...g.intervals,[],['전체 간격 건수',g.count],['평균 주사간격(일)',g.mean]];
+  };
   const context=()=>({...result,download,storageKey,openAge});
   function openAge(unit='range',date) {
     modal('신환 연령별 내원',el=>ClinicAge.mount(el,{...context(),unit,date}));
@@ -171,14 +176,20 @@
     const title=showFrequency?'초진환자 주사 횟수 분포':'주사간격 분포';
     modal(title,el=>{
       const draw=(room='',limit=5)=>{
-        const report=ClinicCarm.report(room?result.rows.filter(r=>r.room===room):result.rows,room?[room]:result.rooms,limit);
-        const rows=showFrequency?report.frequency:report.intervals;
+        const g=gaps(room);
+        const rows=showFrequency?ClinicCarm.report(result.rows,result.rooms,limit,result.hasCarm).frequency:g.intervals;
         const filter=showFrequency
           ?selector('마지막 구간',[3,4,5,6,7,8,9,10].map(n=>[String(n),n+'회 이상']),String(limit),v=>draw('',+v))
-          :selector('진료실',[['','전체 진료실'],...result.rooms.map(r=>[r,r])],room,v=>draw(v));
-        el.replaceChildren(controls(filter,...actions(title,rows,false)),node('p',showFrequency?
+          :selector('진료실',[['','전체 진료실'],...[...new Set([...result.rooms,...result.shotRows.map(r=>r.room)])].map(r=>[r,r])],room,v=>draw(v));
+        const matrix=showFrequency?rows:[...rows,[],['진료실',room||'전체'],['전체 간격 건수',g.count],['평균 주사간격(일)',g.mean]];
+        el.replaceChildren(controls(filter,...actions(title,matrix,false)),node('p',showFrequency?
           '첫 초진일부터 재진 때의 주사까지 포함합니다. 비율은 종류별 주사 경험 환자 기준입니다.':
-          '환자별로 같은 날짜의 중복 주사를 한 번으로 세고 연속한 주사일 사이의 간격을 집계합니다.'),table(title,rows));
+          '기간 안의 같은 환자·같은 날짜는 한 번으로 집계합니다. '+(result.hasCarm?'씨암·기타는 외래와 연결된 주사 기준입니다.':'씨암 파일 없이 전체 주사간격을 확인할 수 있습니다.')));
+        if(!showFrequency){
+          const graph=node('div','', 'viz-gap');
+          ClinicCharts.histogram(graph,g); el.append(graph);
+        }
+        el.append(table(title,rows));
       };
       draw();
     });
@@ -189,9 +200,10 @@
       ['연령대별_진료실',ClinicTables.age(result,{...opts,compact:false,ageMemo:true})],
       ['일자별',data('daily')],['최초주사전환',data('conversion')]
     ];
-    if(result.hasCarm) {
-      const c=ClinicCarm.report(result.rows,result.rooms);
-      list.push(['씨암_기타주사',c.summary],['초진주사분포',c.frequency],['주사간격',c.intervals]);
+    if(result.hasShots) {
+      const c=ClinicCarm.report(result.rows,result.rooms,5,result.hasCarm);
+      if(result.hasCarm)list.push(['씨암_기타주사',c.summary]);
+      list.push(['초진주사분포',c.frequency],['주사간격',intervalSheet()]);
     }
     download((mode==='bit'?'비트':'의사랑')+'_외래통계.xlsx',list.map(([name,rows])=>({name,rows})));
   };
@@ -245,13 +257,17 @@
     ]))));
     const chart=btn('결과 그래프',()=>modal('연령대별 통계 그래프',el=>ClinicAge.chart(el,context())));
     const overview=btn('한눈에 보기',()=>modal('연령대별 통계 한눈에 보기',el=>ClinicAge.overview(el,context())));
-    const tools=controls(dates,chart,overview);
+    const intervals=btn('주사간격 분포',()=>carmDetails(false));
+    intervals.disabled=!s;
+    if(!s) intervals.title='주사 자료를 추가하세요.';
+    const tools=controls(intervals,dates,chart,overview);
     if(s) tools.append(btn('주사 1회자 보기 · '+num(r.oneShot.length)+'명',oneShot),
       btn('전체 1회자 다운로드',()=>download('주사 1회자.xlsx',[{name:'주사 1회자',rows:ClinicTables.oneShot(r)}])));
     notes.append(tools);
     $('weekly').disabled=$('newAge').disabled=!dated;
     showMetrics(r.summary.at(-1),v,s);
     $('sections').replaceChildren();
+    ClinicCharts.mount($('sections'),r,gaps(),()=>carmDetails(false));
     roomGraph();
     reportTable('요약 통계','초진과 재진 환자 수는 각각 고유 차트 기준입니다. 내원율의 분모는 초진 환자 수입니다.',
       ()=>data('summary'),draw=>[
@@ -264,6 +280,9 @@
       reportTable('진료실별 씨암 · 기타주사',r.carmMessage+' · 기타는 전체 주사에서 씨암을 뺀 건수입니다. 처방률은 각 구분의 내원 건수 기준입니다.',
         ()=>ClinicCarm.report(r.rows,r.rooms).summary,()=>[
           btn('초진환자 횟수 분포',()=>carmDetails(true)),btn('주사간격 분포',()=>carmDetails(false))]);
+    } else if (s) {
+      const sec=section('주사 횟수와 간격','씨암 파일을 추가하면 씨암과 기타 주사로 나누어 볼 수 있습니다.');
+      sec.tools.append(btn('초진환자 횟수 분포',()=>carmDetails(true)),btn('주사간격 분포',()=>carmDetails(false)));
     }
     reportTable('일자별 상세 통계','날짜를 확인할 수 있는 내원만 포함합니다.',()=>data('daily'),()=>[],'dailyOpen');
     const repeated=r.duplicates.filter(x=>x.duplicate);
@@ -278,6 +297,19 @@
       ]);
   }
 
+  function months(r){
+    const el=$('months'),{min,max,total,valid}=r.range;
+    el.replaceChildren();
+    el.append(node('span',min?'자료 기간 '+min+' ~ '+max+' · 날짜 인식 '+num(valid)+' / '+num(total)+'건':'날짜를 읽을 수 없습니다. 파일 날짜 인식을 확인하세요.'));
+    const keys=new Set(parsed.rows.concat(parsed.visits).filter(x=>x.date).map(x=>x.date.slice(0,7)));
+    for(const key of [...keys].sort()){
+      const [year,month]=key.split('-').map(Number);
+      const from=key+'-01',to=new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
+      const b=btn(year+'년 '+month+'월',()=>{$('start').value=from;$('end').value=to;apply();});
+      b.setAttribute('aria-pressed',String(r.start===from&&r.end===to));
+      el.append(b);
+    }
+  }
   function hide(){
     $('report').hidden=true;$('guide').hidden=false;
     for(const id of ['sections','metrics','notes','content']) $(id).replaceChildren();
@@ -286,21 +318,26 @@
   function apply() {
     if(!parsed) return status('먼저 '+(mode==='bit'?'외래환자':'진료실별 초진')+' 파일을 선택하세요.',true);
     const start=$('start').value,end=$('end').value,keyword=$('keyword').value.trim();
-    if (start && end && start>end) {hide();return status('시작일이 종료일보다 늦습니다.',true);}
+    if (start && end && start>end) return status('시작일이 종료일보다 늦습니다. 날짜를 확인하세요.'+(result?' 이전 결과를 유지합니다.':''),true);
     const extraCodes=$('codes').value.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean);
     result=ClinicEngine.compute(mode,parsed,{start,end,keyword,overrides,extraCodes});
+    months(result);
     if (!result.rows.length) {
+      const {min,max}=result.range;
       hide();
-      return status('조회 가능한 기록이 없습니다. 파일의 열 이름과 날짜 또는 조회 기간을 확인하세요. '+parsed.warnings.join(' · '),true);
+      $('uploads').open=true;$('guide').hidden=true;
+      return status(min?'선택한 기간에 내원이 없습니다. 자료 기간은 '+min+' ~ '+max+'입니다. 위에서 월 또는 전체 기간을 선택하세요.':
+        '진료 날짜가 확인되지 않았습니다. 내원일 열 또는 파일명을 확인하세요. '+parsed.warnings.join(' · '),true);
     }
     if(keyword) opts.summaryMemo=opts.ageMemo=true;
-    status(demo?'합성 예시로 계산한 결과입니다. 실제 파일을 선택하면 예시 자료가 교체됩니다.':'');
+    status((demo?'합성 예시 · ':'')+(start||end?'기간 적용 완료 · ':'전체 기간 · ')+num(result.rows.length)+'건을 집계했습니다.');
     render();
     $('run').textContent='기간 적용';
   }
   function reset(){
     revision++;demo=false;hadMain=false;parsed=null;storageKey='';overrides.clear();initOptions();
     $('form').reset();
+    $('months').replaceChildren();
     $('custom').hidden=true;$('uploads').open=true;$('run').disabled=false;$('run').textContent='통계 계산';
     hide();status();
   }
@@ -320,7 +357,7 @@
     hadMain=!!selections.main.length;
     if(demo||replaced){ $('keyword').value='';$('start').value='';$('end').value='';$('codes').value=''; }
     if(event.target===$('carmFile')) $('codes').value='';
-    demo=false;hide();parsed=null;overrides.clear();initOptions();
+    demo=false;hide();parsed=null;overrides.clear();initOptions();$('months').replaceChildren();
     $('custom').hidden=!selections.carm.length;
     if(!selections.main.length) {
       $('run').disabled=false;
@@ -343,7 +380,7 @@
       parsed=ClinicImport.parse(mode,files);
       if(mode==='ys' && !parsed.rows.some(r=>r.date)){
         parsed=null;
-        return status('진료실별 초진 자료에서 차트번호와 초진일을 확인할 수 없습니다. 기본 파일을 확인하세요.',true);
+        return status('외래·초진 자료에서 날짜를 확인할 수 없습니다. 초진일 또는 진료일자가 포함된 일별 파일명을 확인하세요.',true);
       }
       apply();
       if(replaced && result) status('기본 자료가 변경되어 조회 조건과 이전 보조 파일을 비웠습니다. 필요한 보조 파일을 다시 선택하세요.');
@@ -357,26 +394,35 @@
   function example() {
     reset();demo=true;storageKey='demo-v1';
     const book=(name,rows)=>({name:name+'.xlsx',sheets:[{name:'예시',rows}]});
-    const rows=[
-      ['초/재','차트번호','진료실','마취','연령','접수메모','수진자명','내원일'],
-      ['신환','101','1진료실','●','M/18세','PT만','예시 A','2026-11-01'],
-      ['재진','101','1진료실','●','M/18세','충격파','예시 A','2026-11-02'],
-      ['90일초진','102','1진료실','','F/17세','드레싱','예시 B','2026-11-03'],
-      ['재진','103','2진료실','●','M/41세','독감','예시 C','2026-11-04'],
-      ['신환','101','1진료실','','M/18세','주사경과','예시 A','2026-11-09'],
-      ['신환','104','2진료실','','M/60세','','예시 D','2026-11-12']
-    ];
-    const files={carm:[book('씨암',[['차트번호','처방일자','진료실','처방코드'],['101','2026-11-01','1진료실','C-ARM']])]};
+    // Deterministic fictitious histories spanning two months for testing date filters.
+    const rows=[['초/재','차트번호','진료실','마취','연령','접수메모','수진자명','내원일']];
+    const rx=[['차트번호','처방일자','진료실','처방코드']];
+    let seed=319, seq=0;
+    const rand=n=>{seed=seed*16807%2147483647;return seed%n;};
+    for(let start=0;start<50;start++){
+      const volume=5+rand(14);
+      for(let j=0;j<volume;j++){
+        const id='T'+(++seq),room=(rand(5)%3+1)+'진료실',age=8+rand(76),count=1+rand(5);
+        for(let day=start,i=0;i<count&&day<50;i++,day+=2+rand(14)){
+          const date=new Date(Date.UTC(2026,9,12+day)).toISOString().slice(0,10);
+          const kind=i?(i===2&&seq%19===0?'신환':'재진'):(seq%6?'신환':'90일초진');
+          const shot=rand(10)<(i?4:6);
+          rows.push([kind,id,room,shot?'●':'',age,shot?'주사경과':'','예시 '+seq,date]);
+          if(shot&&rand(2))rx.push([id,date,room,'C-ARM']);
+        }
+      }
+    }
+    const files={carm:[book('씨암',rx)]};
     if(mode==='bit') files.main=[book('외래환자',rows)];
     else {
       const all=rows.slice(1);
-      files.main=['1진료실','2진료실'].map(room=>book(room,[rows[0],...all.filter(r=>r[2]===room&&r[0]!=='재진')]));
+      files.main=['1진료실','2진료실','3진료실'].map(room=>book(room,[rows[0],...all.filter(r=>r[2]===room&&r[0]!=='재진')]));
       files.visits=[book('내원',[rows[0],...all])];
       files.injections=[book('주사',[rows[0],...all.filter(r=>r[3])])];
     }
     parsed=ClinicImport.parse(mode,files);
     $('custom').hidden=false;
-    $('uploads').open=false;
+    $('uploads').open=true;
     apply();
   }
   for (const f of fields) f.onchange=process;
@@ -385,6 +431,6 @@
   $('reset').onclick=reset;
   $('demo').onclick=example;
   for(const id of ['start','end','keyword','codes']) $(id).oninput=()=>{
-    if(result) status('조회 조건이 바뀌었습니다. 기간 적용을 누르면 아래 결과가 갱신됩니다.');
+    if(parsed) status('조회 조건이 바뀌었습니다. 기간 적용을 누르면 아래 결과가 갱신됩니다.');
   };
 })();

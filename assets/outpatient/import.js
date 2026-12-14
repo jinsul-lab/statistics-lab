@@ -12,16 +12,45 @@
     return y + '-' + pad(m) + '-' + pad(d);
   }
 
+  function dated(y, m, d, suffix) {
+    const date = calendar(+y, +m, +d);
+    if (!date || !suffix || /^\.0+$/.test(suffix)) return date;
+    // Keep the displayed calendar day, including late-night visits. Do not parse
+    // arbitrary trailing text or turn an invalid timestamp into a valid date.
+    const tail = suffix.trim().replace(/^(?:일(?!요일)|\.)\s*/, '')
+      .replace(/^(?:\([월화수목금토일](?:요일)?\)|[월화수목금토일]요일)\s*/, '');
+    if (!tail) return date;
+    const clock = /^T?(?:(오전|오후|AM|PM)\s*)?(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(AM|PM|Z|[+-](?:0\d|1[0-4]):?[0-5]\d)?$/i.exec(tail)
+      || /^()(\d{2})(\d{2})(\d{2})?$/.exec(tail);
+    if (!clock || +clock[3] > 59 || +(clock[4] || 0) > 59) return '';
+    const twelveHour = !!clock[1] || /^(am|pm)$/i.test(clock[5]);
+    return (twelveHour ? +clock[2] >= 1 && +clock[2] <= 12 : +clock[2] <= 23) ? date : '';
+  }
+
   function iso(value) {
     if (Object.prototype.toString.call(value) === '[object Date]') {
       return calendar(value.getFullYear(), value.getMonth() + 1, value.getDate());
     }
-    let s = text(value);
+    let s = text(value).normalize('NFKC');
+    // Unwrap Excel text literals only. Never evaluate a cell expression.
+    const literal = /^(?:=\s*)?"([^"]+)"$/.exec(s);
+    s = literal ? literal[1].trim() : s.replace(/^'(?=\d)/, '');
     if (/^\d+(?:\.\d+)?e\+?\d+$/i.test(s)) s = String(Number(s));
-    const date = /^(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})(?!\d)/.exec(s)
-      || /^(\d{4})(\d{2})(\d{2})(?=$|[T\s.]|\d{6}$)/.exec(s);
-    if (date) return calendar(+date[1], +date[2], +date[3]);
-    if (/^\d{5}(?:\.\d+)?$/.test(s)) {
+    const date = /^(\d{4})(\d{2})(\d{2})(.*)$/.exec(s)
+      || /^(\d{4})\s*[-./년 ]\s*(\d{1,2})\s*[-./월 ]\s*(\d{1,2})(?!\d)(.*)$/.exec(s);
+    if (date) return dated(date[1], date[2], date[3], date[4]);
+    // Excel short dates exported to text use M/D/YY. A year-first short date
+    // uses dots or dashes. Do not guess the order of dates like 01/02/03.
+    const mdy = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?!\d)(.*)$/.exec(s);
+    const ymd = /^(\d{2})\s*[-.년]\s*(\d{1,2})\s*[-.월]\s*(\d{1,2})(?!\d)(.*)$/.exec(s);
+    if (mdy || ymd) {
+      const [, first, second, third, suffix] = mdy || ymd;
+      const year = mdy ? third : first;
+      if (year.length === 2 && first.length === 2 && third.length === 2 && +first <= 12 && +third <= 12) return '';
+      const y = year.length === 4 ? +year : (+year <= 29 ? 2000 : 1900) + +year;
+      return dated(y, mdy ? first : second, mdy ? second : third, suffix);
+    }
+    if (/^[1-9]\d{4}(?:\.\d+)?$/.test(s)) {
       // Excel serial times are fractions of a day. Never round an afternoon into tomorrow.
       const day = new Date((Math.floor(+s) - 25569) * 86400000);
       return day.toISOString().slice(0, 10);
@@ -110,6 +139,7 @@
   }
 
   function section(row) {
+    if (/^[◀◁]과목[▶▷]$/.test(label(row[0]))) return room(row[1]);
     if (!row.some(v => typeof v === 'string' && /진료과|진료실|담당의|\d실/.test(v))) return '';
     const fields = [];
     for (const v of row) {
@@ -164,13 +194,43 @@
     code: /^(?:(?:처방|수가|청구|행위|시술|보험|검사|약품|오더|사용자|진료|항목|의료)코드|코드|처방cd|code|ordercode)$/
   };
   const dateFields = {
-    main: ['내원', '진료', '방문', '접수', '초진', '수납', '처방'],
-    ys: ['초진', '진료', '내원', '방문', '접수', '수납', '처방'],
-    injections: ['처방', '주사', '시행', '진료', '내원', '방문', '수납', '접수'],
-    visits: ['내원', '진료', '방문', '접수', '수납', '처방'],
-    carm: ['처방', '시술', '시행', '진료', '내원', '방문', '접수', '수납'],
+    main: ['내원', '진료', '수진', '방문', '접수', '일자', '수납', '처방'],
+    ys: ['초진', '진료', '내원', '수진', '방문', '접수', '일자', '수납', '처방'],
+    injections: ['처방', '주사', '시행', '진료', '내원', '수진', '방문', '수납', '접수', '일자'],
+    visits: ['내원', '진료', '수진', '방문', '접수', '수납', '처방', '일자'],
+    carm: ['처방', '시술', '시행', '진료', '내원', '수진', '방문', '접수', '수납', '일자'],
     route: []
   };
+
+  function dateColumns(labels, type) {
+    // Allow format hints, but never substring-match e.g. 생년월일, 이전진료일,
+    // 최초내원일 or 다음내원일. Those are not the encounter being counted.
+    const match = labels.map(s => {
+      const key = s.replace(/(?:요일|시각|시간|시분초?|(?:yyyy|yy)mmdd|hhmm(?:ss)?)+$/, '');
+      if (/^(?:일자|날짜|date|[연년]월일|일시)$/.test(key)) return '일자';
+      if (key === '내원') return key;
+      return /^(?:외래)?(내원|진료|수진|방문|접수|수납|초진|처방|주사|시행|시술)(?:일자?|일시|날짜|[연년]월일)$/.exec(key)?.[1];
+    });
+    return dateFields[type].flatMap(field =>
+      match.flatMap((key, index) => key === field ? [{ index, field }] : []));
+  }
+
+  function dateIndex(row, cols) {
+    // An invalid non-blank date is a data problem. Preserve it as unrecognized
+    // rather than assigning another day's encounter (especially a billing date).
+    if (cols.date < 0 || text(row[cols.date])) return cols.date;
+    return cols.alternates.find(i => text(row[i])) ?? cols.date;
+  }
+
+  function dailyDate(name) {
+    // A single-day 의사랑 report can omit the date from every row. Only the
+    // explicit 진료일자_YYYY-MM-DD marker identifies that day, not a file timestamp.
+    const stem = text(name).normalize('NFKC').replace(/\.(xlsx?|csv|tsv)$/i, '');
+    const marker = /(?:^|[\s(_])진료일자_(\d{4}-\d{2}-\d{2})(?=$|[\s_)])/.exec(stem);
+    if (!marker || (stem.match(/\d{4}[-./]?\d{2}[-./]?\d{2}/g) || []).length !== 1) return '';
+    return iso(marker[1]);
+  }
+
   function columns(row, type) {
     const labels = row.map(label);
     const prefer = (...patterns) => {
@@ -184,17 +244,23 @@
     for (const [key, pattern] of Object.entries(headers)) c[key] = prefer(pattern);
     c.id = prefer(/^(?:차트|챠트|chart)(?:번호|no|id)?$/, headers.id);
     c.room = prefer(/^(?:외래)?진료실(?:번호|명)?$/, /^진료과(?:목)?(?:명)?$/, headers.room);
+    // BIT exports can contain both 주사 and 마취. Only 마취 marks this metric.
+    c.shot = prefer(/^(?:마취|마취료)$/, /^마취/, headers.shot);
     c.phone = prefer(/^(?:환자|수진자)?(?:휴대폰|핸드폰|휴대전화|mobile|hp)(?:번호)?$/, headers.phone);
     c.kind = prefer(/^(?:초재|초진재진|신환재진)/, headers.kind);
     c.memo = prefer(/^접수메모/, headers.memo);
     c.code = prefer(/^처방코드$/, headers.code);
-    c.date = prefer(...dateFields[type].map(x => new RegExp('^' + x + '(?:일|일자|날짜|일시|일자시간|년월일)$')),
-      /^(?:일자|날짜|date|년월일|일시|내원|최초내원일|최초진료일|최초진일)$/);
+    const dates = dateColumns(labels, type);
+    c.date = dates[0]?.index ?? -1;
+    c.alternates = type === 'main' || type === 'ys'
+      ? dates.slice(1).filter(d => d.field !== '수납' && d.field !== '처방').map(d => d.index)
+      : [];
     return c;
   }
 
   function kindOf(value, mode) {
     const s = label(value);
+    if (/^(?:진찰료)?(?:미산정|산정안함)$/.test(s)) return 'other';
     if (/90|재초진/.test(s)) return '90';
     if (/신환|신규|신초진|^new$/.test(s)) return 'new';
     if (/재진|재환|재방문|재내원|^재$/.test(s)) return 'return';
@@ -212,34 +278,41 @@
     return merged.some(isID) ? merged : null;
   }
   const summary = /^(?:합계|소계|총계|총합|전체|계|누계|소합계|total|subtotal)(?:\s|$|[:：])/i;
+  const carmSubtotal = value => typeof value === 'string'
+    && /^\s*【\s*(?:소|총|합)\s*계\s*】\s*$/.test(value);
 
   function parse(mode, files) {
     if (!['bit', 'ys'].includes(mode)) throw new Error('계산기 종류를 확인하세요.');
     if (!files?.main?.length) throw new Error(mode === 'ys' ? '초진 파일을 선택하세요.' : '외래환자 파일을 선택하세요.');
     const rows = [], shots = [], visits = [], carm = [], contacts = new Map(), dates = [];
+    let outpatient = false;
     const warnings = new Map();
     const warn = key => warnings.set(key, (warnings.get(key) || 0) + 1);
 
     function scan(type, file, sheet, previous) {
       const main = type === 'main', route = type === 'route', title = titles[type];
       const fieldType = main && mode === 'ys' ? 'ys' : type;
+      const fileDate = mode === 'ys' && (main || type === 'visits') ? dailyDate(file.name) : '';
+      if (main && fileDate) outpatient = true;
       const fallback = inferredRoom(sheet.name) || inferredRoom(file.name);
       let currentRoom = fallback, cols = null, missingDate = false;
       const info = { sheet: sheet.name, header: '', count: 0, valid: 0, min: '', max: '' };
+      const dateHeaders = new Set();
       if (main) dates.push(info);
       const hasHeader = sheet.rows.some(r => r.some(isID));
       let layout = null;
       for (let i = 0; i < sheet.rows.length; i++) {
         const r = sheet.rows[i];
         if (!r?.length) continue;
+        if (type === 'carm' && r.some(carmSubtotal)) continue;
         if (r.some(isID) || (!cols && r.some(v => /^(?:환자|수진자|등록)$/.test(v)))) {
           const merged = splitHeading(r, sheet.rows[i + 1]);
           const header = merged || r;
           if (!header.some(isID)) continue;
           if (merged) i++;
           cols = columns(header, fieldType);
-          layout = { cols, header: text(header[cols.date]) };
-          if (main && cols.date >= 0) info.header = layout.header;
+          layout = { cols, header };
+          if (main && cols.date >= 0) dateHeaders.add(text(header[cols.date]));
           if (main && mode === 'bit' && cols.shot < 0) warn('비트 마취·주사 열 없음');
           if (main && mode === 'bit' && cols.kind < 0) warn('비트 초·재진 열 없음');
           continue;
@@ -251,10 +324,10 @@
         // the previous layout. Summary/cover sheets must not be counted as visits.
         if (!hasHeader && !cols && previous && !route) {
           const p = previous.cols;
-          if (!text(r[p.id]) || (main && mode === 'bit' ? !kindOf(r[p.kind], mode) : !iso(r[p.date]))) continue;
+          if (!text(r[p.id]) || (main && mode === 'bit' ? !kindOf(r[p.kind], mode) : !iso(r[dateIndex(r, p)]))) continue;
           cols = p;
           layout = previous;
-          if (main) info.header = previous.header;
+          if (main && cols.date >= 0) dateHeaders.add(text(previous.header[cols.date]));
         }
         if (!cols) continue;
         const id = text(r[cols.id]).replace(/^'(?=\d)/, '');
@@ -266,21 +339,35 @@
           contacts.set(id, { name: old?.name || name, phone: old?.phone || phone });
           continue;
         }
-        const date = iso(r[cols.date]);
+        const selected = dateIndex(r, cols);
+        const fromName = selected < 0 && !!fileDate;
+        const date = fromName ? fileDate : iso(r[selected]);
         const unit = room(r[cols.room]) || currentRoom;
         if (type === 'carm') {
-          const code = text(r[cols.code]);
-          if (!code) { warn('C-arm 처방코드 없음'); continue; }
-          carm.push({ id, date, room: unit, code });
+          // Only the explicitly selected 의사랑 C-arm slot may contain an
+          // uncoded procedure list. Never infer a room from this file's name.
+          if (mode === 'ys' && cols.code < 0) {
+            if (id && date) carm.push({ id, date, room: '', code: 'C-ARM', dedicated: true });
+          } else {
+            const code = text(r[cols.code]);
+            if (!code) { warn('C-arm 처방코드 없음'); continue; }
+            carm.push({ id, date, room: unit, code });
+          }
         } else {
           const age = ageOf(r[cols.age], r[cols.birth], date);
           const data = { id, name, phone, room: unit, age, date, memo: text(r[cols.memo]) };
           if (main) {
             const kind = kindOf(r[cols.kind], mode);
             if (!kind) { warn('비트 초·재진 구분 불명으로 제외'); continue; }
+            if (mode === 'ys' && (kind === 'return' || kind === 'other')) outpatient = true;
             const shot = text(r[cols.shot]).includes('●');
             rows.push({ ...data, kind, shot, sexAge: sexAgeOf(r[cols.age], age) });
             info.count++;
+            if (fromName) dateHeaders.add('파일명 진료일자');
+            if (selected !== cols.date) {
+              dateHeaders.add(text(layout.header[selected]));
+              if (date) warn('기본 날짜 빈칸을 다른 진료 날짜 열로 보완');
+            }
             if (date) {
               info.valid++;
               if (!info.min || date < info.min) info.min = date;
@@ -292,11 +379,13 @@
             (type === 'injections' ? shots : visits).push(data);
           }
         }
-        if (cols.date < 0) missingDate = true;
+        if (fromName) warn(title + ' 날짜 열 없음 · 파일명 진료일자 사용');
+        else if (cols.date < 0) missingDate = true;
         else if (!date) warn(title + ' 날짜 미인식');
       }
       if (!cols && sheet.rows.length) warn(title + ' 차트번호 열 미인식');
       if (missingDate) warn(title + ' 날짜 열 없음');
+      if (main) info.header = [...dateHeaders].join(' → ');
       return layout;
     }
     for (const type of Object.keys(titles)) {
@@ -305,7 +394,7 @@
         for (const sheet of file.sheets) previous = scan(type, file, sheet, previous);
       }
     }
-    return { rows, shots, visits, carm, contacts, dates,
+    return { rows, shots, visits, carm, contacts, dates, outpatient,
       warnings: [...warnings].map(([label, count]) => label + ' ' + count + '건') };
   }
 

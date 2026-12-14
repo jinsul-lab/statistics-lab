@@ -61,4 +61,48 @@ for (const display of [chart, overview]) {
   display(container, {...opts, hasShots:false});
   assert.doesNotMatch(report.innerHTML, /주사 횟수 분포/);
 }
-console.log('Outpatient age cohorts, weekly/monthly boundaries, export and visual summaries OK');
+
+// Exercise proportions, a missing denominator, duplicate age memberships, room
+// switching, and the delegated legend interaction with aggregate-only fixtures.
+const synthetic = [
+  {...stats,band:'0~10대',people:1,initial:1,initialShots:1,shotDistribution:[1,0,0,0,0,0,0,0]},
+  {...stats,band:'20대',people:0,initial:0,initialShots:0,shotDistribution:[0,0,0,0,0,0,0,0]},
+  {...stats,band:'30대',people:3,initial:2,initialShots:0,shotDistribution:[0,0,0,0,0,0,0,0]},
+  stats,
+  {...stats,room:'A',band:'20대',people:2},
+  {...stats,room:'A',band:'전체',people:2}
+];
+const events = {};
+report.addEventListener = (name, fn) => { events[name] = fn; };
+for (const display of [chart,overview]) {
+  room.value = '';
+  display(container, {ageStats:synthetic,rooms:['A']});
+  assert.match(report.innerHTML,/stroke-dasharray="25 75"/);
+  assert.match(report.innerHTML,/stroke-dasharray="75 25"/);
+  assert.match(report.innerHTML,/30대 · 초진 2명 중 당일 주사 0명 · 0\.0%/);
+  assert.match(report.innerHTML,/처방률 산출 불가/);
+  assert.match(report.innerHTML,/stroke-linecap="round" d="M[\d. ]+M[\d. ]+"/); // no line across missing data
+  assert.doesNotMatch(report.innerHTML,/NaN|Infinity|undefined/);
+  assert.match(report.innerHTML,/tabindex="0" aria-label="0~10대 · 4명 중 1명 · 25\.0%"/);
+  assert.match(report.innerHTML,/0~10대 · 1회 주사 · 1명 중 1명 · 100\.0%/);
+  assert.equal(report.innerHTML.includes('class="age-plot"'),display === chart);
+  room.value = 'A';
+  room.onchange();
+  assert.match(report.innerHTML,/20대 · 2명 중 2명 · 100\.0%/);
+  room.value = '';
+  const blank = {...synthetic[1],band:'전체'};
+  display(container,{ageStats:[blank,synthetic[1]],rooms:[]});
+  assert.doesNotMatch(report.innerHTML,/NaN|Infinity|undefined|class="age-arc"/);
+  assert.match(report.innerHTML,/집계된 환자가 없습니다/);
+  display(container,{ageStats:[{...stats,people:3},...synthetic.slice(0,3)],rooms:[]});
+  assert.match(report.innerHTML,/연령대별 인원 합계/);
+}
+const readout = {};
+const item = {dataset:{ageValue:'20대 · 2명 중 2명 · 100.0%'},hasAttribute:()=>false,
+  closest:()=>({querySelector:()=>readout})};
+for (const type of ['pointerover','focusin','click']) {
+  readout.textContent = '';
+  events[type]({target:{closest:()=>item},type});
+  assert.equal(readout.textContent,item.dataset.ageValue);
+}
+console.log('Outpatient age cohorts, date boundaries, exports, chart geometry and interaction OK');

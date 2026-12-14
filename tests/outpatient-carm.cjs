@@ -63,4 +63,28 @@ assert.equal(filtered.intervals[14][1], 0);
 assert.equal(filtered.intervals[14][2], '—');
 assert.equal(filtered.frequency[3].length, 12);
 assert.equal(report([], []).summary.at(-1).includes('NaN'), false);
+
+// A missing prescription file must not hide the injection history or relabel all shots as other.
+const unknown = report(visits, rooms, 3, false);
+assert.deepEqual(unknown.summary.at(-1), ['전체', 3, '—', '—', '—', '—', 6, '—', '—', '—', '—',
+  4, '—', '—', '—', '—', '—', '—', '6.33', '—', '—', '2.00', '—']);
+assert.deepEqual(unknown.frequency[3], frequency[3]);
+assert.ok(unknown.frequency.slice(1, 3).every(line => line.slice(1).every(n => n === '—')));
+assert.deepEqual(unknown.intervals[3], ['3일', '—', '—', '—', '—', 1, '33.3%']);
+assert.deepEqual(unknown.intervals[1], ['1일', '—', '—', '—', '—', 0, '0.0%']);
+const windowed = visits.filter(row => row.date >= '2026-11-01' && row.date <= '2026-11-18');
+const inRange = report(windowed, rooms, 5, false);
+assert.equal(inRange.summary.at(-1)[18], '8.50');
+assert.deepEqual(inRange.intervals[14].slice(-2), [1, '50.0%']);
+assert.deepEqual(inRange.intervals[3].slice(-2), [1, '50.0%']);
+const oneRoom = report(windowed.filter(r => r.room === rooms[0]), [rooms[0]], 5, false);
+assert.equal(oneRoom.summary.at(-1)[18], '3.00');
+assert.equal(oneRoom.summary.at(-1)[18], inRange.summary[1][18]);
+assert.deepEqual(oneRoom.intervals[14].slice(-2), [0, '0.0%']);
+assert.deepEqual(oneRoom.intervals[3].slice(-2), [1, '100.0%']);
+for (const sample of [[], [b], [a], [a, a], [a, { ...a, date: '' }], [a, c]]) {
+  const insufficient = report(sample, rooms, 5, false);
+  assert.equal(insufficient.summary.at(-1)[18], '—');
+  assert.ok(insufficient.intervals.slice(1).every(row => row[5] === 0 && row[6] === '—'));
+}
 console.log('C-arm: code filtering, location/date matching, counts, cohorts and intervals passed.');
