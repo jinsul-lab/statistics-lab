@@ -48,7 +48,8 @@
     '고유환자', '전체 씨암건수', '씨암처방률', '기타건수', '기타처방률',
     '평균 주사간격 씨암(일)', '기타(일)', '전체(일)', '평균 주사횟수 씨암(회)', '기타(회)', '전체(회)', '씨암 비중'];
 
-  function breakdown(visits, displayCount = visits.length) {
+  function breakdown(visits, hasCarm, displayCount = visits.length) {
+    if (!hasCarm) return [displayCount, '—', '—', '—', '—'];
     let carm = 0, other = 0;
     for (const r of visits) {
       if (r.shot) r.carm ? carm++ : other++;
@@ -57,10 +58,11 @@
   }
 
   function injectionHistory(shots) {
+    if (!shots) return null; // Unknown type, as distinct from a known zero count.
     const dates = new Map();
     for (const row of shots) {
       if (!dates.has(row.id)) dates.set(row.id, new Set());
-      if (row.date) dates.get(row.id).add(Date.parse(row.date) / 86400000);
+      if (validDate(row.date)) dates.get(row.id).add(Date.parse(row.date) / 86400000);
     }
     const gaps = [];
     for (const distinct of dates.values()) {
@@ -75,14 +77,15 @@
 
   function intervalTable(history) {
     const result = [['주사간격', '씨암 건수', '씨암 비율', '기타주사 건수', '기타주사 비율', '전체주사 건수', '전체주사 비율']];
-    const counts = history.map(({ gaps }) => {
+    const counts = history.map(h => {
+      if (!h) return null;
       const bins = Array(14).fill(0);
-      for (const gap of gaps) bins[Math.min(14, gap) - 1]++;
+      for (const gap of h.gaps) bins[Math.min(14, gap) - 1]++;
       return bins;
     });
     for (let i = 0; i < 14; i++) {
       result.push([i === 13 ? '14일 이상' : (i + 1) + '일',
-        ...counts.flatMap((bins, j) => [bins[i], percent(bins[i], history[j].gaps.length)])]);
+        ...counts.flatMap((bins, j) => bins ? [bins[i], percent(bins[i], history[j].gaps.length)] : ['—', '—'])]);
     }
     return result;
   }
@@ -97,6 +100,10 @@
     const labels = Array.from({ length: max }, (_, i) => i + 1 + (i + 1 === max ? '회 이상' : '회'));
     const result = [['구분', '주사환자수', ...labels.flatMap(l => [l + ' 환자수', l + ' 비율'])]];
     ['씨암', '기타주사', '총주사'].forEach((label, i) => {
+      if (!byType[i]) {
+        result.push([label, ...Array(result[0].length - 1).fill('—')]);
+        return;
+      }
       const counts = new Map();
       for (const row of byType[i]) {
         if (since.has(row.id) && row.date >= since.get(row.id)) {
@@ -110,20 +117,20 @@
     return result;
   }
 
-  function report(rows, rooms, max = 5) {
+  function report(rows, rooms, max = 5, hasCarm = true) {
     const grouped = new Map(rooms.map(room => [room, []]));
     for (const row of rows) grouped.get(row.room)?.push(row);
     const summary = [columns.slice()];
     function append(label, visits) {
-      const first = visits.filter(r => r.kind !== 'return');
+      const first = visits.filter(r => r.kind !== 'return' && r.kind !== 'other');
       const repeat = visits.filter(r => r.kind === 'return');
       const patients = new Set(visits.map(r => r.id)).size;
       const shots = visits.filter(r => r.shot);
-      const byType = [shots.filter(r => r.carm), shots.filter(r => !r.carm), shots];
+      const byType = hasCarm ? [shots.filter(r => r.carm), shots.filter(r => !r.carm), shots] : [null, null, shots];
       const history = byType.map(injectionHistory);
-      summary.push([label, ...breakdown(first), ...breakdown(repeat), ...breakdown(visits, patients),
-        ...history.map(h => h.meanDays), ...history.map(h => h.meanShots),
-        percent(byType[0].length, shots.length)]);
+      summary.push([label, ...breakdown(first, hasCarm), ...breakdown(repeat, hasCarm), ...breakdown(visits, hasCarm, patients),
+        ...history.map(h => h?.meanDays ?? '—'), ...history.map(h => h?.meanShots ?? '—'),
+        hasCarm ? percent(byType[0].length, shots.length) : '—']);
       return { first, byType, history };
     }
     for (const [room, visits] of grouped) append(room, visits);
@@ -132,6 +139,14 @@
     return { summary, frequency: frequencyTable(first, byType, limit), intervals: intervalTable(history) };
   }
 
-  globalThis.ClinicCarm = { match, report };
+  // The total includes dated injection records even without a matching first visit.
+  // Unmatched records are not evidence of a particular injection type.
+  function gaps(shotRows, hasCarm, room='') {
+    const events=room?shotRows.filter(r=>r.room===room):shotRows;
+    const all=injectionHistory(events);
+    const split=hasCarm?[true,false].map(type=>injectionHistory(events.filter(r=>r.carm===type))):[null,null];
+    return {mean:all.meanDays, count:all.gaps.length, intervals:intervalTable([...split,all])};
+  }
+  globalThis.ClinicCarm = { match, report, gaps };
   if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.ClinicCarm;
 })();

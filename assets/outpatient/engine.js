@@ -4,7 +4,7 @@
   const carm = typeof module === 'object' ? require('./carm.js') : globalThis.ClinicCarm;
   const bands = ['0~10대', '20대', '30대', '40대', '50대', '60대', '70세 이상', '연령 미상'];
   const band = age => age == null ? bands[7] : bands[Math.min(6, Math.max(0, Math.floor(age/10)-1))];
-  const initial = r => r.kind !== 'return';
+  const initial = r => ['first','new','90'].includes(r.kind);
   const compare = (a,b) => (a.date || 'z').localeCompare(b.date || 'z');
   const inRange = (r,start,end) => !start && !end || !!r.date && (!start || r.date >= start) && (!end || r.date <= end);
   const key = (id,date) => JSON.stringify([id,date]);
@@ -41,12 +41,12 @@
       else if (primaries.get(k).room!==r.room) conflicts++;
     }
     const out = [];
-    let inferred = 0, unmatched = 0;
+    let inferred = 0;
     for (const k of new Set([...primaries.keys(),...visits.keys()])) {
       const first = primaries.get(k), visit = visits.get(k), base = first || visit;
       const candidates = byId.get(base.id) || [];
       const prior = first || candidates.findLast(r=>r.date <= base.date);
-      if (first && !visit && visits.size) inferred++;
+      if (first && initial(first) && !visit && visits.size) inferred++;
       out.push({
         ...base, room: base.room || visit?.room || prior?.room || '미지정',
         kind: first?.kind || 'return', shot: shots.has(k),
@@ -56,14 +56,12 @@
       });
     }
     for (const [k,r] of shots) if (!primaries.has(k) && !visits.has(k)) {
-      unmatched++;
-      const prior = byId.get(r.id)?.findLast(x=>x.date<=r.date);
-      shots.set(k,{...r, room:r.room || prior?.room || '미지정'});
+      // A prior visit is not evidence of which room gave an unmatched injection.
+      shots.set(k,{...r, room:r.room || '미지정'});
     }
     if (main.length>primaries.size) warnings.push('같은 차트·초진일 중복 '+(main.length-primaries.size)+'건은 첫 기록으로 통합했습니다.');
     if (conflicts) warnings.push('이 중 같은 날 여러 진료실에 등록된 초진 '+conflicts+'건은 먼저 확인된 진료실에 배정했습니다.');
     if (inferred) warnings.push('내원 파일에 없는 초진일 '+inferred+'건은 초진 자료로 포함했습니다.');
-    if (unmatched) warnings.push('내원과 일치하지 않는 주사일 '+unmatched+'건은 주사 횟수에만 반영합니다.');
     if (out.some(r=>r.kind==='first')) warnings.push('신환·90일 구분이 없는 초진은 일반 초진으로 집계합니다.');
     return {out,shots};
   }
@@ -101,7 +99,7 @@
           adults.add(r.id);
           if (r.shot) adultShots.add(r.id);
         }
-      } else {
+      } else if (r.kind==='return') {
         returns++;
         returned.add(r.id);
         if (r.shot) returnShot.add(r.id);
@@ -166,12 +164,28 @@
     const all = out.map((r,index)=>({...r,index,room:r.room || '미지정'})).sort(compare);
     const duplicates = classify(all,overrides,start,end);
     const filtered = all.filter(r=>inRange(r,start,end));
-    const {rows,message,hasCarm} = carm.match(filtered,parsed.carm||[],start,end,extraCodes);
+    // Some YS procedure exports have no room column. Only use a unique, same-day
+    // chart/room match from the visit records, never the last known department.
+    const carmFiles=parsed.carm||[];
+    const roomByKey=new Map();
+    if(ys && carmFiles.length) for(const r of parsed.rows.concat(parsed.visits)){
+      if(!r.room || !r.date)continue;
+      const k=key(r.id,r.date);
+      if(!roomByKey.has(k))roomByKey.set(k,r.room);
+      else if(roomByKey.get(k)!==r.room)roomByKey.set(k,'');
+    }
+    const rx=ys?carmFiles.map(r=>r.dedicated && !r.room?
+      {...r,room:roomByKey.get(key(r.id,r.date))||''}:r):carmFiles;
+    const {rows,message,hasCarm} = carm.match(filtered,rx,start,end,extraCodes);
     const rooms = sortedRooms(rows);
-    const hasVisits = !ys || parsed.visits.some(r=>r.date);
+    const hasVisits = !ys || !!parsed.outpatient || parsed.visits.some(r=>r.date);
     const hasShots = ys ? parsed.shots.some(r=>r.date) : !warnings.some(t=>t.includes('마취·주사 열 없음')) || rows.some(r=>r.shot);
     const joined = new Set(rows.map(r=>key(r.id,r.date)));
     const missing = shots ? [...shots].filter(([k,r])=>!joined.has(k)&&inRange(r,start,end)).map(([,r])=>r) : [];
+    if(missing.length) warnings.push('내원과 일치하지 않는 주사일 '+missing.length+'건은 횟수·간격에만 포함합니다.');
+    const unbilled=rows.filter(r=>r.kind==='other').length;
+    if(unbilled) warnings.push('진찰료 미산정 '+unbilled+'건은 총내원에 포함하고 초진·재진에서 제외했습니다.');
+    if(ys && carmFiles.some(r=>r.dedicated))warnings.push('코드가 없는 씨암 전용 자료는 같은 차트와 날짜에 진료실이 하나로 확인된 경우만 연결했습니다.');
     const ctx = {keyword:keyword.trim().toLowerCase(),extraShots:group(missing,r=>r.id)};
     const perRoom = group(rows,r=>r.room), summary = [], ageStats = [];
     for (const room of [...rooms,'전체']) {
@@ -183,7 +197,12 @@
       ageStats.push(total);
     }
     const daily = [...group(rows.filter(r=>r.date),r=>r.date)].map(([date,items])=>({...stats(items,'전체','전체',{...ctx,extraShots:new Map()}),date}));
-    return {mode,start,end,rows,rooms,allRooms:sortedRooms(all),summary,ageStats,daily,duplicates,warnings,
+    const shotRows=rows.filter(r=>r.shot&&r.date).concat(missing.map(r=>({
+      id:r.id,date:r.date,room:r.room,shot:true,carm:null
+    })));
+    const dated=all.filter(r=>r.date);
+    const range={min:dated[0]?.date,max:dated.at(-1)?.date,total:all.length,valid:dated.length};
+    return {mode,start,end,rows,rooms,allRooms:sortedRooms(all),summary,ageStats,daily,duplicates,warnings,shotRows,range,
       hasCarm:hasCarm && hasShots,carmMessage:message,hasVisits,hasShots,
       ...followUp(group(rows,r=>r.id),rooms,parsed.contacts,ctx.extraShots)};
   }

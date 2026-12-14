@@ -6,15 +6,17 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>의사랑 통계 계산기 · JINSUL</title>
   <link rel="stylesheet" href="assets/outpatient/app.css">
-  <link rel="stylesheet" href="assets/outpatient/age.css">
+  <link rel="stylesheet" href="assets/outpatient/age.css?v=1214b">
+  <link rel="stylesheet" href="assets/outpatient/charts.css?v=1214b">
   <script defer src="assets/sheetjs-0.20.3/xlsx.full.min.js"></script>
-  <script defer src="assets/outpatient/import.js"></script>
-  <script defer src="assets/outpatient/carm.js"></script>
-  <script defer src="assets/outpatient/engine.js"></script>
-  <script defer src="assets/outpatient/tables.js"></script>
-  <script defer src="assets/outpatient/weekly.js"></script>
-  <script defer src="assets/outpatient/age.js"></script>
-  <script defer src="assets/outpatient/app.js"></script>
+  <script defer src="assets/outpatient/import.js?v=1214b"></script>
+  <script defer src="assets/outpatient/carm.js?v=1214b"></script>
+  <script defer src="assets/outpatient/engine.js?v=1214b"></script>
+  <script defer src="assets/outpatient/tables.js?v=1214b"></script>
+  <script defer src="assets/outpatient/weekly.js?v=1214b"></script>
+  <script defer src="assets/outpatient/age.js?v=1214b"></script>
+  <script defer src="assets/outpatient/charts.js?v=1214b"></script>
+  <script defer src="assets/outpatient/app.js?v=1214b"></script>
 </head>
 <body data-mode="ys">
   <header><nav>
@@ -24,7 +26,7 @@
   <main>
     <div class="heading">
       <div><h1>의사랑 외래 통계</h1>
-        <p>진료실별 초진 자료를 주사일·내원일과 연결해 이후 방문을 추적합니다.</p>
+        <p>일별 외래 자료나 진료실별 초진 파일을 주사일·내원일과 연결합니다.</p>
       </div>
       <div class="tools"><button id="demo">예시로 보기</button><button id="reset">초기화</button></div>
     </div>
@@ -33,18 +35,18 @@
       <summary>자료 선택 <span>엑셀 · CSV</span></summary>
       <form id="form">
         <div class="files ys">
-          <label class="slot"><b>진료실별 초진 <small>필수 · 복수 선택</small></b>
-            <span>예시 1진료실.xlsx · 차트번호, 초진일, 생년월일</span><input type="file" id="mainFile" data-file="main" accept=".xlsx,.xls,.csv" multiple>
+          <label class="slot"><b>외래 완료환자 또는 진료실별 초진 <small>필수</small></b>
+            <span>진료일자가 있는 일별 파일을 한꺼번에 선택하거나 진료실별 초진 파일을 선택하세요.</span><input type="file" id="mainFile" data-file="main" accept=".xlsx,.xls,.csv" multiple>
           </label>
           <label class="slot"><b>주사 내역 <small>선택</small></b>
             <span>주사 파일(b) · 차트번호와 처방일 또는 진료일</span><input type="file" id="injectionsFile" data-file="injections" accept=".xlsx,.xls,.csv" multiple>
           </label>
           <label class="slot"><b>내원 내역 <small>선택</small></b>
-            <span>내원 파일(v) · 차트번호와 내원일 또는 진료일</span><input type="file" id="visitsFile" data-file="visits" accept=".xlsx,.xls,.csv" multiple>
+            <span>초진 명단만 있는 경우 추가 · 일별 외래 자료는 생략 가능</span><input type="file" id="visitsFile" data-file="visits" accept=".xlsx,.xls,.csv" multiple>
           </label>
         </div>
         <details class="optional"><summary>씨암 처방 · 내원경로 파일 추가</summary>
-          <div class="files"><label class="slot"><b>씨암 처방</b><span>처방코드·차트번호·처방일자·진료실</span><input type="file" id="carmFile" data-file="carm" accept=".xlsx,.xls,.csv" multiple></label>
+          <div class="files"><label class="slot"><b>씨암 처방</b><span>처방코드가 없으면 씨암만 담긴 파일을 선택하세요. 차트와 날짜로 진료실을 찾습니다.</span><input type="file" id="carmFile" data-file="carm" accept=".xlsx,.xls,.csv" multiple></label>
           <label class="slot"><b>내원경로</b><span>주사 1회자 연락처 매칭</span><input type="file" id="routeFile" data-file="route" accept=".xlsx,.xls,.csv" multiple></label></div>
         </details>
         <label id="custom" hidden>추가 씨암 코드 <input id="codes" placeholder="병원 코드가 있으면 쉼표로 구분"> <small>기본 인식은 C-ARM·씨암 계열이며 arthro는 제외합니다.</small></label>
@@ -55,6 +57,7 @@
           <button type="button" id="clearDates">전체 기간</button>
           <button type="submit" class="primary" id="run">통계 계산</button>
         </div>
+        <div id="months" aria-label="자료 기간 및 월 선택"></div>
       </form>
       <p class="privacy">선택한 파일은 이 탭에서만 계산합니다. 주간표의 직접 입력한 집계값만 이 브라우저에 저장됩니다.</p>
     </details>

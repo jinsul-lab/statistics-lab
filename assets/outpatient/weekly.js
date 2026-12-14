@@ -27,20 +27,21 @@
   }
 
   function counter() {
-    return { days: new Set(), new: 0, '90': 0, first: 0, return: 0, initial: 0,
+    return { days: new Set(), new: 0, '90': 0, first: 0, return: 0, other: 0, initial: 0,
       initialShots: 0, returnShots: 0, carm: 0, otherShots: 0,
       initialAge: Array(8).fill(0), returnAge: Array(8).fill(0) };
   }
 
   function count(c, row) {
-    const initial = row.kind !== 'return';
+    const initial = row.kind !== 'return' && row.kind !== 'other';
     c.days.add(row.date);
     c[row.kind]++;
     if (initial) c.initial++;
     if (row.shot) {
-      c[initial ? 'initialShots' : 'returnShots']++;
+      if(row.kind!=='other') c[initial ? 'initialShots' : 'returnShots']++;
       c[row.carm ? 'carm' : 'otherShots']++;
     }
+    if(row.kind==='other') return;
     const age = row.age;
     const band = !(age >= 1) ? 7 : age < 20 ? 0 : Math.min(6, Math.floor(age / 10) - 1);
     c[initial ? 'initialAge' : 'returnAge'][band]++;
@@ -98,6 +99,7 @@
     auto('90초진수', all, '90', !unknownKind || knownKind);
     if (unknownKind) auto('초진 (구분 미제공)', all, 'first');
     auto('재진수', all, 'return', !!visits);
+    if(all.some(c=>c.other)) auto('진찰료 미산정',all,'other');
     manual('물리치료 내원수', 'pt');
     const bands = otherAges ? [...ageBands, '0세·연령 미상'] : ageBands;
     for (const kind of ['초진', '재진']) {

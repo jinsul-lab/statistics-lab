@@ -173,48 +173,133 @@
 
   function compactTable(title, rows, key, shots, visits) {
     const labels = shots ? headers : headers.slice(0, 2);
-    return '<div class="table-scroll"><table><thead><tr><th scope="col">' + title +
+    return '<div class="age-scroll"><table><thead><tr><th scope="col">' + title +
       '</th>' + labels.map(h => '<th scope="col">' + h + '</th>').join('') +
       '</tr></thead><tbody>' + rows.map(r => '<tr><th scope="row">' + escape(r[key]) + '</th>' +
         metrics(r, shots, visits).map(m => '<td>' + m + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></div>';
   }
-  function barRows(items, dual = false) {
-    const max = Math.max(1, ...items.map(i => i.count || 0));
-    const bar = (v) => '<i style="width:' + (valid(v) ? (100 * v / max).toFixed(3) : 0) + '%"></i>';
-    return '<div class="age-bars">' + items.map(i => '<div><span>' + escape(i.label) + '</span>' +
-      '<div aria-hidden="true">' + bar(i.count) + (dual ? bar(i.sub) : '') + '</div><b>' +
-      num(i.count) + (dual ? ' / ' + num(i.sub) : '') + '명</b><span>' + i.share + '</span></div>').join('') + '</div>';
+  const palette = ['#20c8ac','#4675ee','#8559ef','#fa806b','#f3b645','#1198c8','#c84b8c','#637788'];
+  const tint = i => palette[i % palette.length];
+  const info = (label, key) => ' tabindex="0" aria-label="' + escape(label) + '" data-age-value="' + escape(label) +
+    '"' + (key == null ? '' : ' data-age-key="' + key + '"');
+  const readout = text => '<p class="age-detail">' + escape(text) + '</p>';
+  const label = (x,y,v,anchor='middle') =>
+    '<text x="' + x + '" y="' + y + '" text-anchor="' + anchor + '">' + escape(v) + '</text>';
+  const line = (x,y,end) => '<path class="age-gridline" d="M' + x + ' ' + y + 'H' + end + '"/>';
+  const point = (x,y,color,radius=5) => '<circle cx="' + x + '" cy="' + y + '" r="' + radius +
+    '" fill="' + color + '" stroke="white" stroke-width="2"/>';
+  const shotInfo = r => r.band + ' · 초진 ' + num(r.initial) + '명 중 당일 주사 ' +
+    num(r.initialShots) + '명 · ' + (r.initial ? rate(shotRate(r)) : '처방률 산출 불가');
+
+  // When a chart appears in two age bands, size the arcs by the sum of band
+  // counts. Do not present the duplicated denominator as distinct patients.
+  function donut(bands, total) {
+    const sum = bands.reduce((n, r) => n + r.people, 0);
+    const description = r => r.band + ' · ' + num(sum) + '명 중 ' + num(r.people) + '명 · ' + pct(r.people,sum);
+    const lead = bands.reduce((a,b) => b.people > a.people ? b : a);
+    let offset = 0;
+    const arcs = bands.map((r,i) => {
+      if (!r.people) return '';
+      const width = 100 * r.people / sum;
+      const arc = '<circle class="age-arc" cx="100" cy="100" r="81" pathLength="100" fill="none" stroke="' +
+        tint(i) + '" stroke-width="24" stroke-dasharray="' + width + ' ' + (100 - width) +
+        '" stroke-dashoffset="' + (-offset) + '" data-age-key="' + i + '" data-age-value="' + escape(description(r)) + '"/>';
+      offset += width;
+      return arc;
+    }).join('');
+    return '<div class="age-mix"><div class="age-ring"><svg viewBox="0 0 200 200" aria-hidden="true">' +
+      '<circle cx="100" cy="100" r="81" stroke="#eef2f5" stroke-width="24" fill="none"/>' +
+      '<g transform="rotate(-90 100 100)">' + arcs + '</g></svg><div><span>' +
+      (sum === total ? '총환자' : '연령대 합계') + '</span><b>' + num(sum) + '</b>명</div></div>' +
+      '<div class="age-breakdown">' + bands.map((r,i) =>
+        '<div' + info(description(r),i) + '><i style="background:' + tint(i) + '"></i><span>' +
+        escape(r.band) + '</span><b>' + num(r.people) + '명</b><span>' + pct(r.people,sum) + '</span></div>'
+      ).join('') + '</div></div>' + readout(sum ? description(lead) : '집계된 환자가 없습니다.') +
+      (sum !== total ? '<p class="age-caption">여러 연령대에 포함된 환자가 있어 구성비는 연령대별 인원 합계를 기준으로 계산했습니다.</p>' : '');
   }
+
+  function comparison(rows) {
+    const max = Math.max(1, ...rows.map(r => r.initial));
+    const step = Math.ceil(max / 4);
+    const ceiling = step * 4;
+    const width = 492 / rows.length;
+    const bars = [], markers = [];
+    let path = '', connected = false;
+    rows.forEach((r,i) => {
+      const x = 60 + width * (i + .5);
+      const h1 = 180 * r.initial / ceiling, h2 = 180 * r.initialShots / ceiling;
+      const ratio = shotRate(r);
+      if (valid(ratio)) {
+        const y = 208 - ratio * 1.8;
+        path += (connected ? 'L' : 'M') + x + ' ' + y;
+        markers.push(point(x,y,'#8559ef',6));
+      }
+      connected = valid(ratio);
+      bars.push('<g class="age-pair" role="img"' + info(shotInfo(r)) + '>' +
+        '<rect x="' + (x - width/2) + '" y="12" width="' + width + '" height="224" rx="8" class="age-hit"/>' +
+        '<rect x="' + (x-17) + '" y="' + (208-h1) + '" height="' + h1 + '" width="15" rx="4" fill="#4675ee"/>' +
+        '<rect x="' + (x+2) + '" y="' + (208-h2) + '" height="' + h2 + '" width="15" rx="4" fill="#20c8ac"/>' +
+        label(x,231,r.band.replace('70세 이상','70+').replace('연령 미상','미상')) + '</g>');
+    });
+    const top = rows.reduce((a,b) => b.initial > a.initial ? b : a);
+    return '<div class="age-key"><span>초진 환자</span><span>당일 주사</span><span>주사처방률</span></div>' +
+      '<div class="age-viewport"><svg class="age-combo" role="group" aria-label="연령대별 초진과 주사 인원 및 처방률" viewBox="0 0 610 244">' +
+      [0,1,2,3,4].map(i => line(60,208-i*45,552) + label(53,213-i*45,num(i*step),'end') +
+        label(561,213-i*45,i*25+'%','start')).join('') + bars.join('') +
+      '<g pointer-events="none"><path fill="none" stroke="#8559ef" stroke-width="3" stroke-linecap="round" d="' +
+      path + '"/>' + markers.join('') + '</g></svg></div>' + readout(shotInfo(top));
+  }
+
   function scatter(rows) {
-    const points = rows.filter(r => r.initial && valid(shotRate(r)));
-    if (!points.length) return '<p class="muted">초진 기록이 없습니다.</p>';
+    const points = rows.filter(r => valid(shotRate(r)));
+    if (!points.length) return '<p class="age-caption">초진 기록이 없습니다.</p>';
     const max = Math.max(1, ...points.map(r => r.initial));
-    const x = n => Math.round(44 + 394 * n / max);
-    const y = n => Math.round(170 - n * 1.5);
-    const colors = ['#14594c', '#117aa5', '#ad6311', '#774caa', '#c84954', '#008577', '#667f16', '#546276'];
-    const title = r => r.band + ' · ' + num(r.initial) + '명 · ' + rate(shotRate(r));
-    return '<svg class="age-plot" role="img" aria-label="가로축 초진 환자수, 세로축 초진 주사처방률" viewBox="0 0 470 210">' +
-      [0, 25, 50, 75, 100].map(v => '<path d="M44 ' + y(v) + 'H438" stroke="currentColor" opacity=".16"/>' +
-        '<text x="36" y="' + (y(v)+4) + '" text-anchor="end">' + v + '%</text>').join('') +
-      '<text x="44" y="195">0명</text><text x="240" y="195" text-anchor="middle">초진 환자수</text>' +
-      '<text x="438" y="195" text-anchor="end">' + nfmt(max) + '명</text>' +
-      points.map((r, i) => '<circle cx="' + x(r.initial) + '" cy="' + y(shotRate(r)) +
-        '" r="6" stroke="white" fill="' + colors[i % colors.length] + '"><title>' + escape(title(r)) + '</title></circle>').join('') +
-      '</svg><div class="age-legend">' + points.map((r, i) =>
-        '<span><i style="background:' + colors[i % colors.length] + '"></i>' + escape(title(r)) + '</span>').join('') + '</div>';
+    const x = n => Math.round(56 + 400 * n / max);
+    const y = n => Math.round(180 - n * 1.55);
+    return '<svg class="age-plot" role="group" aria-label="가로축 초진 환자수, 세로축 초진 주사처방률" viewBox="0 0 490 220">' +
+      [0,25,50,75,100].map(v => line(56,y(v),456) + label(46,y(v)+5,v+'%','end')).join('') +
+      label(56,207,'0명','start') + label(256,207,'초진 환자수') + label(456,207,num(max)+'명','end') +
+      points.map((r,i) => '<g class="age-dot" role="img"' + info(shotInfo(r), i) + '>' +
+        point(x(r.initial),y(shotRate(r)),tint(rows.indexOf(r)),10) +
+        label(x(r.initial),y(shotRate(r))+4,i+1) + '</g>').join('') +
+      '</svg><div class="age-legend">' + points.map((r,i) =>
+        '<div' + info(shotInfo(r),i) + '><i style="background:' + tint(rows.indexOf(r)) + '">' + (i+1) +
+        '</i>' + escape(r.band) + ' · ' + num(r.initial) + '명 · ' + rate(shotRate(r)) + '</div>').join('') +
+      '</div>' + readout(shotInfo(points[0]));
   }
+
+  function frequency(all) {
+    const count = i => all.shotDistribution?.[i];
+    const detail = i => shotLabels[i] + ' 주사 · 초진 주사 환자 ' + num(all.initialShots) +
+      '명 중 ' + num(count(i)) + '명';
+    const rows = shotLabels.map((caption,i) => {
+      const n = count(i);
+      const ratio = all.initialShots && valid(n) ? 100 * n / all.initialShots : null;
+      return '<div' + info(detail(i) + ' · ' + rate(ratio)) + '><span>' + caption +
+        '</span><div class="age-track" aria-hidden="true"><i style="width:' + (ratio || 0) +
+        '%"></i></div><b>' + num(n) + '명</b><span>' + rate(ratio) + '</span></div>';
+    });
+    return '<div class="age-freq">' + rows.join('') + '</div>' +
+      readout(all.initialShots ? detail(0) : '초진 당일 주사 환자가 없습니다.');
+  }
+
   function heatMap(rows) {
-    return '<div class="table-scroll"><table class="age-heat"><thead><tr><th>연령대</th>' +
-      shotLabels.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    const heat = ['#f5f7fb','#e2f6f4','#bcece6','#75dccc','#1f729d','#435bc8','#5535a7'];
+    const caption = '각 연령대의 초진 주사 환자 중 해당 횟수만큼 주사한 환자 비율입니다.';
+    return '<div class="age-scale" aria-hidden="true">0%' + heat.map(c => '<i style="background:' + c + '"></i>').join('') +
+      '100%</div><div class="age-scroll"><table class="age-heat"><thead><tr><th scope="col">연령대</th>' +
+      shotLabels.map(h => '<th scope="col">' + h + '</th>').join('') + '</tr></thead><tbody>' +
       rows.map(r => '<tr><th scope="row">' + escape(r.band) + '</th>' +
-        shotLabels.map((_, i) => {
+        shotLabels.map((h, i) => {
           const n = r.shotDistribution?.[i];
           if (!r.initialShots || !valid(n)) return '<td>—</td>';
-          const share = n / r.initialShots;
-          return '<td style="background-color:rgba(11,155,114,' + (share * .32).toFixed(3) +
-            ')">' + pct(n, r.initialShots) + '<small>' + num(n) + '명</small></td>';
-        }).join('') + '</tr>').join('') + '</tbody></table></div>';
+          const level = Math.min(6, Math.ceil(6 * n / r.initialShots));
+          const ratio = pct(n,r.initialShots);
+          const tip = r.band + ' · ' + h + ' 주사 · ' + num(r.initialShots) + '명 중 ' + num(n) + '명 · ' + ratio;
+          return '<td><div' + info(tip) + ' style="background:' + heat[level] + ';color:' +
+            (level >= 4 ? '#fff' : '#123c48') + '">' + ratio + '<small>' + num(n) + '명</small></div></td>';
+        }).join('') + '</tr>').join('') + '</tbody></table></div>' + readout(caption);
   }
   function peak(rows, get, format) {
     const pairs = rows.filter(r => r.initial && valid(get(r)));
@@ -225,8 +310,8 @@
 
   function visual(el, o, showGraph) {
     const shots = o.hasShots !== false, visits = o.hasVisits !== false;
-    el.innerHTML = '<div class="tools age-tools"><label>진료실<select>' + roomOptions(o.rooms) + '</select></label>' +
-      '<span class="muted">주사 횟수와 평균은 초진 당일 주사 환자 기준입니다.</span></div>' +
+    el.innerHTML = '<div class="age-viz-tools"><label>진료실<select>' + roomOptions(o.rooms) + '</select></label>' +
+      '<span>주사 횟수와 평균은 초진 당일 주사 환자 기준입니다.</span></div>' +
       ((!shots || !visits) ? '<p class="age-note">' +
         (!shots ? '주사 파일이 없어 주사 지표를 표시하지 않습니다. ' : '') +
         (!visits ? '내원 파일이 없어 초진일 기준 인원만 확인할 수 있습니다.' : '') + '</p>' : '') +
@@ -241,35 +326,46 @@
         return;
       }
       const cards = metrics(all, shots, visits).map((value, i) =>
-        '<div><span>' + headers[i] + '</span><b>' + value + '</b></div>').join('');
+        '<div><span>' + headers[i] + '</span><b>' + value +
+        (i < 3 && value !== '—' ? '<small>명</small>' : '') + '</b></div>').join('');
       const panel = (title, html, wide = false) => '<section class="age-panel' + (wide ? ' age-wide' : '') +
         '"><h3>' + title + '</h3>' + html + '</section>';
-      const distribution = barRows(bands.map(r => ({
-        label:r.band, count:r.people, share:pct(r.people, all.people)
-      })));
-      const relation = barRows(bands.map(r => ({
-        label:r.band, count:r.initial, sub:r.initialShots, share:rate(shotRate(r))
-      })), true);
-      const summary = '<p>초진 환자가 가장 많은 연령대<br><strong>' +
-        peak(bands, r => r.initial, n => nfmt(n) + '명') + '</strong></p>' +
-        (shots ? '<p>초진 주사처방률이 가장 높은 연령대<br><strong>' +
-          peak(bands, shotRate, rate) + '</strong></p>' : '');
+      const summary = '<div class="age-points age-wide"><div><span>초진 환자 최다</span><b>' +
+        peak(bands,r => r.initial,n => nfmt(n) + '명') + '</b></div>' +
+        (shots ? '<div><span>초진 주사처방률 최고</span><b>' +
+          peak(bands,shotRate,rate) + '</b></div>' : '') + '</div>';
       target.innerHTML = [
         '<div class="age-numbers age-wide">' + cards + '</div>',
-        panel('연령대별 환자 분포', distribution),
-        shots && panel('초진 환자 / 초진 주사 · 처방률', relation),
+        !showGraph && summary,
+        panel('연령대별 환자 분포', donut(bands,all.people), !shots),
+        shots && panel('초진 환자와 주사처방률', comparison(bands)),
         shots && showGraph && panel('초진 규모와 주사처방률', scatter(bands)),
-        shots && panel('주사 횟수 분포', barRows(shotLabels.map((label, i) => {
-          const count = all.shotDistribution?.[i];
-          return {label, count, share:valid(count) ? pct(count, all.initialShots) : '—'};
-        }))),
-        (!showGraph || !shots) && panel('요약', summary),
+        shots && panel('주사 횟수 분포', frequency(all), !showGraph),
+        showGraph && summary,
         shots && panel('연령대별 주사 횟수 비율', heatMap([...bands, all]), true),
         !showGraph && panel('연령대별 핵심 지표', compactTable('연령대', [...bands, all], 'band', shots, visits), true),
-        panel('진료실별 핵심 지표', compactTable('진료실', o.ageStats.filter(r => r.band === '전체'), 'room', shots, visits), true),
-        showGraph && shots && panel('요약', summary, true)
+        panel('진료실별 핵심 지표', compactTable('진료실', o.ageStats.filter(r => r.band === '전체'), 'room', shots, visits), true)
       ].filter(Boolean).join('');
     }
+    // Keep tooltips inside the card. Keyboard, pointer and touch use the same values.
+    function inspect(e) {
+      const item = e.target.closest('[data-age-value]');
+      if (!item) return;
+      const panel = item.closest('.age-panel');
+      const text = panel.querySelector('.age-detail');
+      if (text.textContent !== item.dataset.ageValue) text.textContent = item.dataset.ageValue;
+      if (item.hasAttribute('data-age-key')) {
+        for (const other of panel.querySelectorAll('[data-age-key]')) {
+          const same = item.dataset.ageKey === other.dataset.ageKey;
+          other.classList.toggle('age-active', same);
+          if (e.type !== 'focusin' && item !== other && same && other.matches('.age-dot') && other.nextElementSibling) {
+            // Coincident points stay visible when their legend entry is selected.
+            other.parentNode.append(other);
+          }
+        }
+      }
+    }
+    for (const event of ['focusin','pointerover','click']) target.addEventListener?.(event,inspect);
     room.onchange = draw;
     draw();
   }
