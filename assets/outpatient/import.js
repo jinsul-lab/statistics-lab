@@ -285,6 +285,7 @@
     if (!['bit', 'ys'].includes(mode)) throw new Error('계산기 종류를 확인하세요.');
     if (!files?.main?.length) throw new Error(mode === 'ys' ? '초진 파일을 선택하세요.' : '외래환자 파일을 선택하세요.');
     const rows = [], shots = [], visits = [], carm = [], contacts = new Map(), dates = [];
+    const firstShots = new Map(), repeatedBitShots = new Set();
     let outpatient = false;
     const warnings = new Map();
     const warn = key => warnings.set(key, (warnings.get(key) || 0) + 1);
@@ -361,6 +362,17 @@
             if (!kind) { warn('비트 초·재진 구분 불명으로 제외'); continue; }
             if (mode === 'ys' && (kind === 'return' || kind === 'other')) outpatient = true;
             const shot = text(r[cols.shot]).includes('●');
+            // Compare source cells before dropping time-of-day and unused columns.
+            // Keep only duplicate indices after import, never a second copy of the rows.
+            if (mode === 'bit' && shot && date) {
+              const visit = JSON.stringify([id, date, unit]);
+              const first = firstShots.get(visit);
+              if (!first) firstShots.set(visit, r);
+              else if (first.length === r.length && first.every((cell, j) => cell === r[j] ||
+                (cell instanceof Date && r[j] instanceof Date && +cell === +r[j]))) {
+                repeatedBitShots.add(rows.length);
+              }
+            }
             rows.push({ ...data, kind, shot, sexAge: sexAgeOf(r[cols.age], age) });
             info.count++;
             if (fromName) dateHeaders.add('파일명 진료일자');
@@ -394,7 +406,7 @@
         for (const sheet of file.sheets) previous = scan(type, file, sheet, previous);
       }
     }
-    return { rows, shots, visits, carm, contacts, dates, outpatient,
+    return { rows, shots, visits, carm, contacts, dates, outpatient, repeatedBitShots,
       warnings: [...warnings].map(([label, count]) => label + ' ' + count + '건') };
   }
 

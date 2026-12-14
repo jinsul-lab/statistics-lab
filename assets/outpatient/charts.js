@@ -108,20 +108,91 @@
     }
     draw();
   }
+  // Use the same bin counts as the export. The 14+ bucket is for display only.
   function histogram(el,gaps) {
-    const bins=gaps.intervals.slice(1).map(r=>r[5]);
-    const peak=Math.max(...bins);
-    if(!peak){
-      el.innerHTML='<p class="viz-empty">이 기간에 서로 다른 날 두 번 이상 주사한 기록이 없습니다. 기간을 넓혀 보세요.</p>';
+    const {groups,intervals}=gaps;
+    const bins=intervals.slice(1);
+    const active=groups.flatMap((g,i)=>g.count?[i]:[]);
+    const combined=active.length>1;
+    const labels=['씨암 간격','기타 간격','총 간격'];
+    const counts=groups.map((_,j)=>bins.map(row=>row[1+2*j]));
+    let selected=null, byRate=true, day=0;
+    const cards=groups.map((g,i)=>{
+      const value=g.count?'<strong>'+g.mean+'</strong>일':'<strong>—</strong>';
+      const median=g.count?'<span>중앙값 '+number(g.median)+'일</span>':'';
+      const top=g.count?Math.max(...counts[i]):0;
+      const modes=g.count?bins.filter((b,k)=>counts[i][k]===top).map(b=>b[0]):[];
+      const note=!g.available?'씨암 자료 필요':!g.count?'반복 주사 없음':
+        number(g.patients)+'명 · 간격 '+number(g.count)+'건'+
+        (modes.length===1?'<span>최다 구간 '+modes[0]+'</span>':'');
+      const interactive=combined&&g.count;
+      const tag=interactive?'button':'div';
+      return '<'+tag+' class="gap-card gap-'+g.key+'"'+(interactive?
+        ' type="button" aria-pressed="false" title="이 종류만 보기 · 한 번 더 누르면 전체 비교"':'')+'>'+
+        '<span class="gap-name"><i></i>'+labels[i]+'</span>'+
+        '<span class="gap-value">평균 '+value+median+'</span><small>'+note+'</small></'+tag+'>';
+    });
+    el.innerHTML='<div class="gap-cards">'+cards.join('')+'</div>'+
+      '<div class="gap-plot"></div><p class="viz-foot">'+
+      (groups[0].available?'씨암과 기타는 내원과 연결된 주사 중 유형이 확인된 날짜만 셉니다. ':'씨암 처방 파일을 추가하면 종류별 간격이 표시됩니다. ')+
+      '총 간격은 종류가 바뀐 날도 이어서 계산합니다. 같은 환자의 같은 날짜는 한 번만 세고, 14일 이상도 평균에는 실제 일수를 씁니다.</p>';
+    const plot=el.querySelector('.gap-plot');
+    if(!active.length) {
+      plot.innerHTML='<p class="viz-empty">서로 다른 두 날짜에 주사한 환자가 없습니다. 조회 기간을 넓혀 보세요.</p>';
       return;
     }
-    const mode=bins.indexOf(peak);
-    el.innerHTML='<div class="viz-gap-label">평균 <strong>'+gaps.mean+'일</strong> · '+number(gaps.count)+
-      '개 간격 <span>가장 많은 간격 <b>'+gaps.intervals[mode+1][0]+'</b></span></div><div class="viz-hist">'+bins.map((count,i)=>{
-        const tag=gaps.intervals[i+1][0]+' · '+number(count)+'건 · '+ratio(count,gaps.count);
-        return '<div tabindex="0" role="img" aria-label="'+tag+'" data-label="'+tag+'" class="'+(peak===count?'peak':'')+'">'+
-          '<div style="height:'+count/peak*100+'%"><span>'+number(count)+'</span></div><small>'+(i===13?'14+':i+1)+'</small></div>';
-      }).join('')+'</div><p class="viz-foot">일 단위 · 14일 이상은 한 구간에 포함합니다.</p>';
+    plot.innerHTML='<div class="gap-controls"><div class="gap-hint">'+
+      (combined?'<button type="button">전체 비교</button><span>위 카드를 누르면 한 종류만 볼 수 있어요.</span>':'<b>총 간격 분포</b>')+
+      '</div><div class="viz-switch"><button type="button">비율</button><button type="button">건수</button></div></div>'+
+      '<div class="viz-hist"></div><div class="gap-read"></div>';
+    const hist=plot.querySelector('.viz-hist'), read=plot.querySelector('.gap-read');
+    const switches=[...plot.querySelectorAll('.viz-switch button')];
+    const compare=plot.querySelector('.gap-hint button');
+    const buttons=el.querySelectorAll('.gap-card');
+    const count=(i,j)=>counts[j][i];
+    const totalBins=counts[2];
+    day=totalBins.indexOf(Math.max(...totalBins));
+    buttons.forEach((b,i)=>{
+      if(b.tagName==='BUTTON')b.onclick=()=>{selected=selected===i?null:i;draw();};
+    });
+    if(compare)compare.onclick=()=>{selected=null;draw();};
+    switches.forEach((b,i)=>b.onclick=()=>{byRate=i===0;draw();});
+    function draw(){
+      const shown=selected===null?active:[selected];
+      const val=(i,j)=>byRate?count(i,j)*100/groups[j].count:count(i,j);
+      const peak=Math.max(...bins.flatMap((_,i)=>shown.map(j=>val(i,j))));
+      const step=byRate?Math.min(25,Math.ceil(peak/4)):Math.ceil(peak/4/(peak>=50?5:1))*(peak>=50?5:1);
+      const ceiling=4*step;
+      switches.forEach((b,i)=>b.setAttribute('aria-pressed',String(byRate===(i===0))));
+      if(compare)compare.setAttribute('aria-pressed',String(selected===null));
+      buttons.forEach((b,i)=>{
+        if(b.tagName==='BUTTON')b.setAttribute('aria-pressed',String(i===selected));
+      });
+      const rules=Array.from({length:5},(_,i)=>'<div class="viz-rule" style="top:'+i*25+'%"><span>'+
+        number((4-i)*step)+(byRate?'%':'')+'</span></div>').join('');
+      hist.innerHTML=rules+bins.map((b,i)=>'<div class="gap-bin">'+shown.map(j=>{
+        const h=100*val(i,j)/ceiling;
+        return '<i class="gap-'+groups[j].key+'" style="height:'+h+'%"></i>';
+      }).join('')+'<small>'+(i===13?'14+':i+1)+'<span>일</span></small></div>').join('')+
+        '<input type="range" min="0" max="13" step="1" value="'+day+'" aria-label="주사간격 분포, 일 단위">';
+      const control=hist.querySelector('input'),columns=hist.querySelectorAll('.gap-bin');
+      function inspect(i) {
+        columns[day].classList.remove('inspected');
+        day=i;columns[i].classList.add('inspected');
+        read.innerHTML='<strong>'+bins[i][0]+'</strong>'+shown.map(j=>'<span class="gap-'+groups[j].key+'"><i></i>'+
+          labels[j]+' <b>'+number(count(i,j))+'건</b> '+ratio(count(i,j),groups[j].count)+'</span>').join('');
+        control.setAttribute('aria-valuetext',Array.from(read.children,t=>t.textContent).join(', '));
+      }
+      control.oninput=()=>inspect(+control.value);
+      control.onpointermove=e=>{
+        if(e.pointerType!=='mouse')return;
+        const rect=hist.getBoundingClientRect();
+        const i=Math.max(0,Math.min(13,Math.floor(14*(e.clientX-rect.left)/rect.width)));
+        if(day!==i){control.value=i;inspect(i);}
+      };
+      inspect(day);
+    }
+    draw();
   }
   function mount(parent,report,gaps,open) {
     const grid=document.createElement('div');grid.className='viz-grid';
@@ -131,9 +202,10 @@
     parent.append(grid);
     if(report.hasShots){
       const block=document.createElement('section');block.className='viz-gap';
-      block.innerHTML='<div class="viz-top"><h2>주사간격 분포</h2><button type="button">진료실별 상세 보기 →</button></div><div></div>';
-      block.querySelector('button').onclick=open;
+      block.innerHTML='<div class="viz-top"><h2>평균 주사간격</h2><button type="button">주사간격 분포 상세 →</button></div><div></div>';
+      block.querySelector('button').onclick=()=>open();
       histogram(block.lastElementChild,gaps);parent.append(block);
+      return block;
     }
   }
   const api={aggregate,histogram,mount};

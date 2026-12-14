@@ -52,7 +52,7 @@
     if (!hasCarm) return [displayCount, '—', '—', '—', '—'];
     let carm = 0, other = 0;
     for (const r of visits) {
-      if (r.shot) r.carm ? carm++ : other++;
+      if (r.shot && r.carm !== null) r.carm ? carm++ : other++;
     }
     return [displayCount, carm, percent(carm, visits.length), other, percent(other, visits.length)];
   }
@@ -61,18 +61,36 @@
     if (!shots) return null; // Unknown type, as distinct from a known zero count.
     const dates = new Map();
     for (const row of shots) {
-      if (!dates.has(row.id)) dates.set(row.id, new Set());
-      if (validDate(row.date)) dates.get(row.id).add(Date.parse(row.date) / 86400000);
+      const id = text(row.id);
+      if (!id || !validDate(row.date)) continue;
+      if (!dates.has(id)) dates.set(id, new Set());
+      dates.get(id).add(Date.parse(row.date) / 86400000);
     }
     const gaps = [];
+    let patients = 0;
     for (const distinct of dates.values()) {
+      if (distinct.size < 2) continue;
+      patients++;
       const days = Array.from(distinct).sort((a, b) => a - b);
       for (let i = 1; i < days.length; i++) gaps.push(days[i] - days[i - 1]);
     }
-    return {
-      gaps, meanDays: average(gaps.reduce((a, b) => a + b, 0), gaps.length),
-      meanShots: average(shots.length, dates.size)
-    };
+    return { gaps, patients, meanDays: average(gaps.reduce((a, b) => a + b, 0), gaps.length) };
+  }
+
+  // A chart can receive both treatments on a single day. Rebuild the total from
+  // the union of dates, keeping unmatched injections only in that total.
+  function histories(events, hasCarm) {
+    const split = hasCarm
+      ? [true, false].map(type => injectionHistory(events.filter(r => r.carm === type)))
+      : [null, null];
+    return [...split, injectionHistory(events)];
+  }
+
+  function median(days) {
+    if (!days.length) return null;
+    const sorted = days.slice().sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
   }
 
   function intervalTable(history) {
@@ -117,36 +135,60 @@
     return result;
   }
 
-  function report(rows, rooms, max = 5, hasCarm = true) {
+  function report(rows, rooms, max = 5, hasCarm = true, shotRows) {
     const grouped = new Map(rooms.map(room => [room, []]));
     for (const row of rows) grouped.get(row.room)?.push(row);
+    const events = new Map(rooms.map(room => [room, []]));
+    if (shotRows) for (const row of shotRows) events.get(row.room)?.push(row);
     const summary = [columns.slice()];
-    function append(label, visits) {
+    function append(label, visits, datedShots) {
       const first = visits.filter(r => r.kind !== 'return' && r.kind !== 'other');
       const repeat = visits.filter(r => r.kind === 'return');
       const patients = new Set(visits.map(r => r.id)).size;
       const shots = visits.filter(r => r.shot);
-      const byType = hasCarm ? [shots.filter(r => r.carm), shots.filter(r => !r.carm), shots] : [null, null, shots];
-      const history = byType.map(injectionHistory);
+      const byType = hasCarm ? [shots.filter(r => r.carm), shots.filter(r => !r.carm && r.carm !== null), shots] : [null, null, shots];
+      // Standalone shot dates affect intervals, never encounter counts or frequencies.
+      const history = datedShots ? histories(datedShots, hasCarm) : byType.map(injectionHistory);
       summary.push([label, ...breakdown(first, hasCarm), ...breakdown(repeat, hasCarm), ...breakdown(visits, hasCarm, patients),
-        ...history.map(h => h?.meanDays ?? '—'), ...history.map(h => h?.meanShots ?? '—'),
+        ...history.map(h => h?.meanDays ?? '—'),
+        ...byType.map(group => group ? average(group.length, new Set(group.map(r => r.id)).size) : '—'),
         hasCarm ? percent(byType[0].length, shots.length) : '—']);
       return { first, byType, history };
     }
-    for (const [room, visits] of grouped) append(room, visits);
-    const { first, byType, history } = append('전체', rows);
+    for (const [room, visits] of grouped) append(room, visits, shotRows && events.get(room));
+    const { first, byType, history } = append('전체', rows, shotRows);
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(max)) || 5));
     return { summary, frequency: frequencyTable(first, byType, limit), intervals: intervalTable(history) };
   }
 
   // The total includes dated injection records even without a matching first visit.
   // Unmatched records are not evidence of a particular injection type.
-  function gaps(shotRows, hasCarm, room='') {
-    const events=room?shotRows.filter(r=>r.room===room):shotRows;
-    const all=injectionHistory(events);
-    const split=hasCarm?[true,false].map(type=>injectionHistory(events.filter(r=>r.carm===type))):[null,null];
-    return {mean:all.meanDays, count:all.gaps.length, intervals:intervalTable([...split,all])};
+  function gaps(shotRows, hasCarm, room = '') {
+    const events = room ? shotRows.filter(r => r.room === room) : shotRows;
+    const history = histories(events, hasCarm);
+    const groups = [['carm', '씨암'], ['other', '기타'], ['total', '총']].map(([key, label], i) => {
+      const h = history[i];
+      return {
+        key, label, available: !!h, mean: h?.meanDays ?? '—', count: h?.gaps.length ?? null,
+        patients: h?.patients ?? null, median: h ? median(h.gaps) : null
+      };
+    });
+    return { mean: groups[2].mean, count: groups[2].count, intervals: intervalTable(history), groups };
   }
-  globalThis.ClinicCarm = { match, report, gaps };
+
+  function intervalSheet(reports,room='',period='') {
+    const current=reports.get(room);
+    const rows=[...current.intervals,[],['진료실',room||'전체'],['조회 기간',period],
+      ['전체 간격 건수',current.count],['평균 주사간격(일)',current.count?Number(current.mean):'—'],[],
+      ['진료실','구분','평균 간격(일)','중앙값(일)','간격 건수','환자 수(명)']];
+    for(const [scope,report] of reports) {
+      if(room && room!==scope)continue;
+      for(const g of report.groups)rows.push([scope||'전체',g.label+' 간격',
+        g.count?Number(g.mean):'—',g.median??'—',g.count??'—',g.patients??'—']);
+    }
+    return rows;
+  }
+
+  globalThis.ClinicCarm = { match, report, gaps, intervalSheet };
   if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.ClinicCarm;
 })();

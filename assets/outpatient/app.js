@@ -147,11 +147,39 @@
     b.setAttribute('aria-pressed',String(!!opts[key]));return b;
   }
   const data=k=>ClinicTables[k](result,opts);
-  const gaps=(room='')=>ClinicCarm.gaps(result.shotRows,result.hasCarm,room);
-  const intervalSheet=()=>{
-    const g=gaps();
-    return [...g.intervals,[],['전체 간격 건수',g.count],['평균 주사간격(일)',g.mean]];
-  };
+  const gapReports=new Map();
+  function collectIntervals(r) {
+    gapReports.clear();
+    if(!r.hasShots)return;
+    gapReports.set('',ClinicCarm.gaps(r.shotRows,r.hasCarm));
+    const byRoom=new Map(r.rooms.map(room=>[room,[]]));
+    for(const row of r.shotRows) {
+      if(!row.room)continue;
+      if(!byRoom.has(row.room))byRoom.set(row.room,[]);
+      byRoom.get(row.room).push(row);
+    }
+    for(const [room,records] of byRoom)gapReports.set(room,ClinicCarm.gaps(records,r.hasCarm));
+  }
+  const intervalSheet=(room='')=>ClinicCarm.intervalSheet(gapReports,room,$('period').textContent);
+  function compareRooms(block) {
+    if(gapReports.size<=2)return;
+    const rows=[['진료실','씨암 평균','기타 평균','총 평균']];
+    for(const [room,{groups}] of gapReports) {
+      if(room)rows.push([room,...groups.map(g=>g.count?g.mean+'일':'—')]);
+    }
+    const wrap=table('진료실별 평균 주사간격',rows);
+    wrap.classList.add('gap-rooms');
+    [...wrap.querySelectorAll('tbody tr')].forEach((tr,i)=>{
+      const room=rows[i+1][0];
+      const detail=btn(room+' →',()=>carmDetails(false,room));
+      detail.setAttribute('aria-label',room+' 주사간격 분포 보기');
+      tr.cells[0].replaceChildren(detail);
+      gapReports.get(room).groups.forEach((g,j)=>{
+        if(g.count)tr.cells[j+1].append(node('small',num(g.count)+'건'));
+      });
+    });
+    block.append(wrap);
+  }
   const context=()=>({...result,download,storageKey,openAge});
   function openAge(unit='range',date) {
     modal('신환 연령별 내원',el=>ClinicAge.mount(el,{...context(),unit,date}));
@@ -172,26 +200,27 @@
       show();
     });
   }
-  function carmDetails(showFrequency) {
+  function carmDetails(showFrequency,initialRoom='') {
     const title=showFrequency?'초진환자 주사 횟수 분포':'주사간격 분포';
     modal(title,el=>{
       const draw=(room='',limit=5)=>{
-        const g=gaps(room);
-        const rows=showFrequency?ClinicCarm.report(result.rows,result.rooms,limit,result.hasCarm).frequency:g.intervals;
+        const g=gapReports.get(room);
+        const rows=showFrequency?ClinicCarm.report(result.rows,result.rooms,limit,result.hasCarm,result.shotRows).frequency:g.intervals;
         const filter=showFrequency
           ?selector('마지막 구간',[3,4,5,6,7,8,9,10].map(n=>[String(n),n+'회 이상']),String(limit),v=>draw('',+v))
-          :selector('진료실',[['','전체 진료실'],...[...new Set([...result.rooms,...result.shotRows.map(r=>r.room)])].map(r=>[r,r])],room,v=>draw(v));
-        const matrix=showFrequency?rows:[...rows,[],['진료실',room||'전체'],['전체 간격 건수',g.count],['평균 주사간격(일)',g.mean]];
+          :selector('진료실',Array.from(gapReports.keys(),r=>[r,r||'전체 진료실']),room,v=>draw(v));
+        const matrix=showFrequency?rows:intervalSheet(room);
         el.replaceChildren(controls(filter,...actions(title,matrix,false)),node('p',showFrequency?
           '첫 초진일부터 재진 때의 주사까지 포함합니다. 비율은 종류별 주사 경험 환자 기준입니다.':
-          '기간 안의 같은 환자·같은 날짜는 한 번으로 집계합니다. '+(result.hasCarm?'씨암·기타는 외래와 연결된 주사 기준입니다.':'씨암 파일 없이 전체 주사간격을 확인할 수 있습니다.')));
+          $('period').textContent+' · 환자별로 연속된 두 주사일 사이를 1건으로 셉니다. 비율은 종류별 간격 건수 기준입니다.'));
         if(!showFrequency){
           const graph=node('div','', 'viz-gap');
           ClinicCharts.histogram(graph,g); el.append(graph);
         }
         el.append(table(title,rows));
+        if($('dialog').open)filter.focus({preventScroll:true});
       };
-      draw();
+      draw(initialRoom);
     });
   }
   $('export').onclick=()=>{
@@ -201,7 +230,7 @@
       ['일자별',data('daily')],['최초주사전환',data('conversion')]
     ];
     if(result.hasShots) {
-      const c=ClinicCarm.report(result.rows,result.rooms,5,result.hasCarm);
+      const c=ClinicCarm.report(result.rows,result.rooms,5,result.hasCarm,result.shotRows);
       if(result.hasCarm)list.push(['씨암_기타주사',c.summary]);
       list.push(['초진주사분포',c.frequency],['주사간격',intervalSheet()]);
     }
@@ -267,7 +296,9 @@
     $('weekly').disabled=$('newAge').disabled=!dated;
     showMetrics(r.summary.at(-1),v,s);
     $('sections').replaceChildren();
-    ClinicCharts.mount($('sections'),r,gaps(),()=>carmDetails(false));
+    collectIntervals(r);
+    const block=ClinicCharts.mount($('sections'),r,gapReports.get(''),()=>carmDetails(false));
+    if(block)compareRooms(block);
     roomGraph();
     reportTable('요약 통계','초진과 재진 환자 수는 각각 고유 차트 기준입니다. 내원율의 분모는 초진 환자 수입니다.',
       ()=>data('summary'),draw=>[
@@ -278,7 +309,7 @@
       ()=>data('conversion'));
     if(r.hasCarm) {
       reportTable('진료실별 씨암 · 기타주사',r.carmMessage+' · 기타는 전체 주사에서 씨암을 뺀 건수입니다. 처방률은 각 구분의 내원 건수 기준입니다.',
-        ()=>ClinicCarm.report(r.rows,r.rooms).summary,()=>[
+        ()=>ClinicCarm.report(r.rows,r.rooms,5,r.hasCarm,r.shotRows).summary,()=>[
           btn('초진환자 횟수 분포',()=>carmDetails(true)),btn('주사간격 분포',()=>carmDetails(false))]);
     } else if (s) {
       const sec=section('주사 횟수와 간격','씨암 파일을 추가하면 씨암과 기타 주사로 나누어 볼 수 있습니다.');
@@ -311,6 +342,7 @@
     }
   }
   function hide(){
+    gapReports.clear();
     $('report').hidden=true;$('guide').hidden=false;
     for(const id of ['sections','metrics','notes','content']) $(id).replaceChildren();
     result=null;
