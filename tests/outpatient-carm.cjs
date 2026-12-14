@@ -10,7 +10,7 @@ const a = visit('01', '2026-11-01', '1진료실', 'new');
 const b = visit('02', '2026-11-02', '1진료실', '90', false);
 const c = visit('03', '2026-11-03', '2진료실', 'first');
 const raw = [
-  rx(a, 'C-ARM'), rx(a, '씨암1'), rx(b, 'c.arm'), rx(c, 'custom'),
+  rx(a, 'C-ARM'), rx(a, '씨암1'), rx(b, 'c-arm'), rx(c, 'custom'),
   rx({ ...a, id: '1' }, 'C ARM'), rx({ ...a, room: '2진료실' }, '씨암'),
   rx({ ...a, date: '2026-10-31' }, 'carm'), rx({ ...a, date: '2026-11-04' }, 'carm'),
   rx({ ...a, date: '' }, '씨암'), rx({ ...a, id: '' }, 'C-arm'), rx({ ...c, room: '미지정' }, '씨암'),
@@ -25,6 +25,12 @@ assert.equal(matched.message, '씨암 원본 11행 · 고유 7건 · 기간 내 
 assert.equal(match(source, raw).rows[4].carm, false);
 assert.equal(match(source, raw.slice(-3)).hasCarm, false);
 assert.equal(match(source, raw.slice(8, 11)).hasCarm, false);
+// The reference report recognizes 82 of these 91 synthetic prescriptions.
+const forms = ['C-ARM','CARM','c-arm','씨암','C-arm','CARM1','C-ARM1','C ARM','C.Arm','Carm','CARM2','CARM01','C-ARM2'];
+const variants = forms.flatMap((code,i)=>Array.from({length:i+1},(_,n)=>rx({...a,id:i+'-'+n},code)));
+assert.match(match([],variants).message,/원본 82행 · 고유 82건/);
+assert.equal(match([a],[rx(a,'C.Arm')]).hasCarm,false);
+assert.equal(match([a],[rx(a,'C.Arm')],'','',['c.arm']).rows[0].carm,true);
 assert.equal(match(source, [rx(c, 'C-arm arthro')], '', '', ['C-arm arthro']).hasCarm, false);
 assert.equal(match(matched.rows, []).rows.some(r => r.carm), false);
 assert.equal(match([c], [rx(c, 'LA358X')], '', '', ['LA358']).hasCarm, false);
