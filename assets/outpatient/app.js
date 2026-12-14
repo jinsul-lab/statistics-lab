@@ -1,0 +1,390 @@
+(function(){
+  'use strict';
+  const $ = id => document.getElementById(id), mode = document.body.dataset.mode;
+  const fields = [...document.querySelectorAll('[data-file]')];
+  const num = n => typeof n === 'number' ? n.toLocaleString('ko-KR') : n ?? '—';
+  const percent = n => n == null ? '—' : Math.round(n)+'%';
+  const fixed = n => n == null ? '—' : n.toFixed(2);
+  const node = (tag,text,cls) => {
+    const el=document.createElement(tag);
+    if (text!=null) el.textContent=text;
+    if (cls) el.className=cls;
+    return el;
+  };
+  const btn = (title,action,cls) => {
+    const b=node('button',title,cls);
+    b.type='button'; b.onclick=action;
+    return b;
+  };
+  const controls = (...children) => {
+    const row=node('div',null,'tools');
+    row.append(...children);
+    return row;
+  };
+  const selector = (label,choices,value,onchange) => {
+    const s=node('select');
+    s.setAttribute('aria-label',label);
+    for (const [key,title] of choices) s.add(new Option(title,key));
+    s.value=value;
+    s.onchange=()=>onchange(s.value);
+    return s;
+  };
+  let parsed, result, storageKey, demo=false, revision=0, timer, hadMain=false;
+  const overrides=new Map();
+  let opts={};
+  const initOptions=()=>{ opts={expanded:false,summaryMemo:false,ageMemo:false,compact:false,newOnly:false}; };
+  initOptions();
+  const status=(message='',bad=false)=>{
+    $('status').textContent=message;
+    $('status').className=bad?'error':'';
+  };
+  const toast=message=>{
+    const el=$('toast');
+    ($('dialog').open ? $('dialog') : document.body).append(el);
+    el.textContent=message;
+    clearTimeout(timer);
+    timer=setTimeout(()=>{ el.textContent=''; },3000);
+  };
+
+  function download(file,sheets) {
+    try {
+      const wb=XLSX.utils.book_new();
+      for(const {name,rows} of sheets) {
+        const ws=XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols']=rows[0].map((h,i)=>({wch:Math.min(42,Math.max(13,String(h).length*2+3,
+          ...rows.slice(1,45).map(r=>String(r[i]??'').length*1.5)))}));
+        XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+      }
+      XLSX.writeFile(wb,file,{compression:true});
+    } catch { toast('엑셀을 만들지 못했습니다. 조회 기간과 파일을 확인하세요.'); }
+  }
+  async function copy(data) {
+    const safe=x=>{
+      const s=String(x??'').replace(/[\r\n\t]/g,' ');
+      return /^\s*[=+@-]/.test(s) ? "'"+s : s;
+    };
+    const text=data.map(r=>r.map(safe).join('\t')).join('\n');
+    try { await navigator.clipboard.writeText(text); toast('표를 복사했습니다.'); }
+    catch {
+      const t=node('textarea');
+      t.rows=8; t.style.width='100%'; t.value=text; t.readOnly=true;
+      modal('전체 선택된 표를 복사하세요',el=>el.append(t));
+      t.select();
+    }
+  }
+  function modal(title,build) {
+    $('dialogTitle').textContent=title;
+    $('content').replaceChildren();
+    build($('content'));
+    if (!$('dialog').open) $('dialog').showModal();
+    $('dialog').scrollTop=0;
+  }
+  $('close').onclick=()=>$('dialog').close();
+  $('dialog').onclose=()=>$('content').replaceChildren();
+  function table(title,data,edit=false) {
+    const wrap=node('div',null,'table-scroll');
+    wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',title);
+    const t=node('table'),head=t.createTHead().insertRow(),body=t.createTBody();
+    for(const c of data[0]){
+      const th=node('th',c);th.scope='col';head.append(th);
+    }
+    for (let i=1;i<data.length;i++) {
+      const cells=data[i],tr=body.insertRow();
+      if (cells[0]==='전체' && (data[0][1]!=='연령대'||cells[1]==='전체')) tr.className='total';
+      cells.forEach((v,j)=>{
+        const cell=node(j?'td':'th',num(v));
+        if (!j) cell.scope='row';
+        if (edit && j===cells.length-1){
+          const row=result.duplicates[i-1];
+          const choices=[['new','신환'],['first','초진'],['90','90일초진'],['return','재진']];
+          cell.replaceChildren(selector('중복 등록 '+i+' 최종 산정',choices,row.kind,value=>{
+            if (row.auto===value) overrides.delete(row.index); else overrides.set(row.index,value);
+            const y=window.scrollY;
+            apply();
+            window.scrollTo(0,y);
+          }));
+        }
+        tr.append(cell);
+      });
+    }
+    wrap.append(t);
+    if(data.length===1) wrap.append(node('p','해당 자료가 없습니다.'));
+    return wrap;
+  }
+  const actions=(title,data,expand=true)=>[
+    btn('표 복사',()=>copy(data)),
+    btn('엑셀 다운로드',()=>download(title+'.xlsx',[{name:title,rows:data}])),
+    ...(expand?[btn('크게 보기',()=>modal(title,el=>el.append(controls(...actions(title,data,false)),table(title,data))))]:[])
+  ];
+  function section(title,desc='') {
+    const el=node('article'), heading=node('div'), info=node('div'),tools=controls();
+    info.append(node('h2',title));
+    if(desc) info.append(node('p',desc));
+    heading.append(info,tools);
+    el.append(heading);
+    $('sections').append(el);
+    return {el,tools};
+  }
+  function reportTable(title,desc,build,extra=()=>[],collapse='',edit=false) {
+    const {el,tools}=section(title,desc), body=node('div');
+    const draw=()=>{
+      const visible=!collapse || opts[collapse];
+      tools.replaceChildren();
+      if(collapse) {
+        const b=btn(visible?'접기':'펼쳐보기',()=>{opts[collapse]=!visible;draw();});
+        b.setAttribute('aria-expanded',String(!!visible));
+        tools.append(b);
+      }
+      if(!visible){body.replaceChildren();return;}
+      const data=build();
+      tools.append(...extra(draw),...actions(title,data));
+      body.replaceChildren(table(title,data,edit));
+    };
+    el.append(body);draw();
+  }
+  function toggle(key,title,alternative,draw) {
+    const b=btn(opts[key]?alternative:title,()=>{opts[key]=!opts[key];draw();});
+    b.setAttribute('aria-pressed',String(!!opts[key]));return b;
+  }
+  const data=k=>ClinicTables[k](result,opts);
+  const context=()=>({...result,download,storageKey,openAge});
+  function openAge(unit='range',date) {
+    modal('신환 연령별 내원',el=>ClinicAge.mount(el,{...context(),unit,date}));
+  }
+  $('newAge').onclick=()=>openAge();
+  $('weekly').onclick=()=>modal('주간통계 데이터',el=>ClinicWeekly.mount(el,context()));
+  $('print').onclick=()=>window.print();
+
+  function oneShot() {
+    modal('주사 1회자',el=>{
+      function show(){
+        const rows=data('oneShot');
+        const title=opts.newOnly?'주사 1회자_초진 포함':'주사 1회자_전체';
+        el.replaceChildren(controls(selector('주사 1회자 범위',[['all','전체'],['new','신환·90일 초진 포함']],opts.newOnly?'new':'all',v=>{
+          opts.newOnly=v==='new';show();
+        }),...actions(title,rows,false)),node('p','조회 기간에 주사 1회인 환자 '+(rows.length-1)+'명 · 연락처가 포함된 파일은 안전하게 관리하세요.'),table(title,rows));
+      }
+      show();
+    });
+  }
+  function carmDetails(showFrequency) {
+    const title=showFrequency?'초진환자 주사 횟수 분포':'주사간격 분포';
+    modal(title,el=>{
+      const draw=(room='',limit=5)=>{
+        const report=ClinicCarm.report(room?result.rows.filter(r=>r.room===room):result.rows,room?[room]:result.rooms,limit);
+        const rows=showFrequency?report.frequency:report.intervals;
+        const filter=showFrequency
+          ?selector('마지막 구간',[3,4,5,6,7,8,9,10].map(n=>[String(n),n+'회 이상']),String(limit),v=>draw('',+v))
+          :selector('진료실',[['','전체 진료실'],...result.rooms.map(r=>[r,r])],room,v=>draw(v));
+        el.replaceChildren(controls(filter,...actions(title,rows,false)),node('p',showFrequency?
+          '첫 초진일부터 재진 때의 주사까지 포함합니다. 비율은 종류별 주사 경험 환자 기준입니다.':
+          '환자별로 같은 날짜의 중복 주사를 한 번으로 세고 연속한 주사일 사이의 간격을 집계합니다.'),table(title,rows));
+      };
+      draw();
+    });
+  }
+  $('export').onclick=()=>{
+    const list=[
+      ['요약_진료실',ClinicTables.summary(result,{...opts,expanded:true,summaryMemo:true})],
+      ['연령대별_진료실',ClinicTables.age(result,{...opts,compact:false,ageMemo:true})],
+      ['일자별',data('daily')],['최초주사전환',data('conversion')]
+    ];
+    if(result.hasCarm) {
+      const c=ClinicCarm.report(result.rows,result.rooms);
+      list.push(['씨암_기타주사',c.summary],['초진주사분포',c.frequency],['주사간격',c.intervals]);
+    }
+    download((mode==='bit'?'비트':'의사랑')+'_외래통계.xlsx',list.map(([name,rows])=>({name,rows})));
+  };
+  function roomGraph() {
+    const rooms=result.summary.slice(0,-1),top=Math.max(1,...rooms.map(r=>r.initial));
+    const {el,tools}=section('진료실별 초진 환자','진료실별 고유 차트 수입니다. 한 환자가 여러 진료실에 있으면 전체와 합계가 다를 수 있습니다.');
+    const bars=node('div',null,'bars');
+    rooms.forEach(r=>{
+      const row=node('div'),track=node('i'),bar=node('b');
+      bar.style.width=(r.initial*100/top)+'%';track.append(bar);
+      row.append(node('span',r.room),track,node('strong',num(r.initial)+'명'));bars.append(row);
+    });
+    tools.append(btn('수치 복사',()=>copy([['진료실','초진 환자수'],...rooms.map(r=>[r.room,r.initial])])));
+    el.append(bars);
+  }
+  function showMetrics(s,visits,shots) {
+    $('metrics').replaceChildren();
+    const cells=[
+      ['총환자수',visits?s.people:null,'차트번호 기준'],
+      ['총내원수',visits?s.visits:null,'환자당 평균 '+(visits?fixed(s.patientAvg):'—')],
+      ['초진 환자',s.initial,result.rows.some(r=>r.kind==='first')?'신환·90일 구분 미제공 포함':'90일 초진 '+s.ninety+'건 포함'],
+      ['초진 주사처방률',shots?percent(s.initialRate):null,'초진 당일 기준'],
+      ['초진 재내원율',visits?percent(s.revisitRate):null,'2회 이상 내원'],
+      ['초진 평균 내원',visits?fixed(s.avgVisits):null,'초진 환자당 횟수'],
+      ['재진 환자',visits?s.returnPeople:null,'재진 고유 차트'],
+      ['재진 내원',visits?s.returns:null,'재진 내원 건수'],
+      ['재진 주사처방률',visits&&shots?percent(s.returnRate):null,'재진 차트 기준'],
+      ['재진 평균 내원',visits?fixed(s.returnAvg):null,'재진 환자의 전체 내원']
+    ];
+    for(const [label,value,note] of cells) {
+      const el=node('div');
+      el.append(node('span',label),node('strong',num(value)),node('small',note));
+      $('metrics').append(el);
+    }
+  }
+  function render() {
+    const r=result,{hasVisits:v,hasShots:s}=r,dated=r.daily.length;
+    $('report').hidden=false;$('guide').hidden=true;
+    $('period').textContent=(demo?'예시 자료　':'')+(dated?(r.start||r.daily[0].date)+' ~ '+(r.end||r.daily.at(-1).date):'날짜 미확인');
+    $('count').textContent='진료실 '+r.rooms.length+'곳 · 내원경로 '+(parsed.contacts.size?num(parsed.contacts.size)+'건':'미업로드')+' · 통합 엑셀에는 집계만 포함됩니다.';
+    const notes=$('notes');
+    notes.replaceChildren();
+    const messages=[...r.warnings];
+    if(!s) messages.push('주사 자료가 없어 주사 지표는 —로 표시합니다.');
+    if(!v) messages.push('내원 내역을 추가하면 재진·전체 내원과 재내원율이 표시됩니다.');
+    if(parsed.carm.length && !r.hasCarm) messages.push('씨암 자료의 처방코드·날짜·진료실과 주사 표시를 확인하세요. '+r.carmMessage);
+    if(messages.length) notes.append(node('div',messages.join('　'),'warning'));
+    const dates=btn('파일 날짜 인식',()=>modal('파일 날짜 인식',el=>el.append(table('날짜 인식',[
+      ['시트','날짜 열','대상 행','인식','미인식','시작일','종료일'],
+      ...parsed.dates.map(d=>[d.sheet,d.header||'—',d.count,d.valid,d.count-d.valid,d.min||'—',d.max||'—'])
+    ]))));
+    const chart=btn('결과 그래프',()=>modal('연령대별 통계 그래프',el=>ClinicAge.chart(el,context())));
+    const overview=btn('한눈에 보기',()=>modal('연령대별 통계 한눈에 보기',el=>ClinicAge.overview(el,context())));
+    const tools=controls(dates,chart,overview);
+    if(s) tools.append(btn('주사 1회자 보기 · '+num(r.oneShot.length)+'명',oneShot),
+      btn('전체 1회자 다운로드',()=>download('주사 1회자.xlsx',[{name:'주사 1회자',rows:ClinicTables.oneShot(r)}])));
+    notes.append(tools);
+    $('weekly').disabled=$('newAge').disabled=!dated;
+    showMetrics(r.summary.at(-1),v,s);
+    $('sections').replaceChildren();
+    roomGraph();
+    reportTable('요약 통계','초진과 재진 환자 수는 각각 고유 차트 기준입니다. 내원율의 분모는 초진 환자 수입니다.',
+      ()=>data('summary'),draw=>[
+        toggle('expanded','1~8회 상세보기','1~5회로 보기',draw),
+        toggle('summaryMemo','기타 메모 보기','기타 메모 숨기기',draw)
+      ]);
+    if (dated && s) reportTable('초진 후 최초 주사 전환','초진일 이후 다른 진료실 방문도 추적합니다. 회차별 비율은 초진 당일 주사가 없었던 환자 기준입니다. 날짜 미인식 행은 제외합니다.',
+      ()=>data('conversion'));
+    if(r.hasCarm) {
+      reportTable('진료실별 씨암 · 기타주사',r.carmMessage+' · 기타는 전체 주사에서 씨암을 뺀 건수입니다. 처방률은 각 구분의 내원 건수 기준입니다.',
+        ()=>ClinicCarm.report(r.rows,r.rooms).summary,()=>[
+          btn('초진환자 횟수 분포',()=>carmDetails(true)),btn('주사간격 분포',()=>carmDetails(false))]);
+    }
+    reportTable('일자별 상세 통계','날짜를 확인할 수 있는 내원만 포함합니다.',()=>data('daily'),()=>[],'dailyOpen');
+    const repeated=r.duplicates.filter(x=>x.duplicate);
+    reportTable('중복 초진·신환 목록','중복 '+repeated.length+'건 · 자동 90일 초진 '+repeated.filter(x=>x.auto==='90').length+
+      '건 · 직전 진료일은 조회 전 기록도 참조합니다. 보정은 현재 분석에만 적용됩니다.',()=>data('duplicates'),
+      ()=>[btn('자동 판정으로 복원',()=>{overrides.clear();apply();})],'duplicatesOpen',true);
+    reportTable('연령대별 통계','연령이 확인되지 않는 환자는 연령 미상으로 표시합니다. 주사 회차 비율은 초진 당일 주사 환자 기준입니다.',
+      ()=>data('age'),draw=>[
+        btn('그래프로 보기',chart.onclick),btn('한눈에 보기',overview.onclick),
+        toggle('compact','회차 간략히','회차 펼치기',draw),
+        toggle('ageMemo','기타 메모 보기','기타 메모 숨기기',draw)
+      ]);
+  }
+
+  function hide(){
+    $('report').hidden=true;$('guide').hidden=false;
+    for(const id of ['sections','metrics','notes','content']) $(id).replaceChildren();
+    result=null;
+  }
+  function apply() {
+    if(!parsed) return status('먼저 '+(mode==='bit'?'외래환자':'진료실별 초진')+' 파일을 선택하세요.',true);
+    const start=$('start').value,end=$('end').value,keyword=$('keyword').value.trim();
+    if (start && end && start>end) {hide();return status('시작일이 종료일보다 늦습니다.',true);}
+    const extraCodes=$('codes').value.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean);
+    result=ClinicEngine.compute(mode,parsed,{start,end,keyword,overrides,extraCodes});
+    if (!result.rows.length) {
+      hide();
+      return status('조회 가능한 기록이 없습니다. 파일의 열 이름과 날짜 또는 조회 기간을 확인하세요. '+parsed.warnings.join(' · '),true);
+    }
+    if(keyword) opts.summaryMemo=opts.ageMemo=true;
+    status(demo?'합성 예시로 계산한 결과입니다. 실제 파일을 선택하면 예시 자료가 교체됩니다.':'');
+    render();
+    $('run').textContent='기간 적용';
+  }
+  function reset(){
+    revision++;demo=false;hadMain=false;parsed=null;storageKey='';overrides.clear();initOptions();
+    $('form').reset();
+    $('custom').hidden=true;$('uploads').open=true;$('run').disabled=false;$('run').textContent='통계 계산';
+    hide();status();
+  }
+  // Scope aggregate entries to the selected source files. Only an opaque digest is used as a key.
+  async function identity(files) {
+    if (!globalThis.crypto?.subtle) return '';
+    const meta=JSON.stringify(files.map(f=>[f.name,f.size,f.lastModified]));
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(meta));
+    return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+  }
+  async function process(event) {
+    const ticket=++revision;
+    // Never match a new facility's chart numbers against the prior contact list.
+    const replaced=event.target===$('mainFile') && hadMain;
+    if(replaced) for(const f of fields) if(f!==$('mainFile')) f.value='';
+    const selections=Object.fromEntries(fields.map(el=>[el.dataset.file,[...el.files]]));
+    hadMain=!!selections.main.length;
+    if(demo||replaced){ $('keyword').value='';$('start').value='';$('end').value='';$('codes').value=''; }
+    if(event.target===$('carmFile')) $('codes').value='';
+    demo=false;hide();parsed=null;overrides.clear();initOptions();
+    $('custom').hidden=!selections.carm.length;
+    if(!selections.main.length) {
+      $('run').disabled=false;
+      return status('기본 자료를 선택하면 함께 계산합니다.');
+    }
+    $('run').disabled=true;
+    status('선택한 파일을 브라우저에서 읽고 있습니다…');
+    try {
+      const files={};
+      for (const [name,list] of Object.entries(selections)){
+        files[name]=[];
+        for (const file of list) {
+          files[name].push(await ClinicImport.read(file));
+          if(ticket!==revision)return;
+        }
+      }
+      const key=await identity(selections.main);
+      if(ticket!==revision)return;
+      storageKey=key;
+      parsed=ClinicImport.parse(mode,files);
+      if(mode==='ys' && !parsed.rows.some(r=>r.date)){
+        parsed=null;
+        return status('진료실별 초진 자료에서 차트번호와 초진일을 확인할 수 없습니다. 기본 파일을 확인하세요.',true);
+      }
+      apply();
+      if(replaced && result) status('기본 자료가 변경되어 조회 조건과 이전 보조 파일을 비웠습니다. 필요한 보조 파일을 다시 선택하세요.');
+    } catch (err) {
+      if(ticket!==revision)return;
+      hide();
+      status(/^(?:파일|엑셀|초진 파일|외래환자 파일)/.test(err.message)?err.message:'파일을 해석하지 못했습니다. 파일 형식과 필수 열을 확인하세요.',true);
+    } finally {if(ticket===revision)$('run').disabled=false;}
+  }
+
+  function example() {
+    reset();demo=true;storageKey='demo-v1';
+    const book=(name,rows)=>({name:name+'.xlsx',sheets:[{name:'예시',rows}]});
+    const rows=[
+      ['초/재','차트번호','진료실','마취','연령','접수메모','수진자명','내원일'],
+      ['신환','101','1진료실','●','M/18세','PT만','예시 A','2026-11-01'],
+      ['재진','101','1진료실','●','M/18세','충격파','예시 A','2026-11-02'],
+      ['90일초진','102','1진료실','','F/17세','드레싱','예시 B','2026-11-03'],
+      ['재진','103','2진료실','●','M/41세','독감','예시 C','2026-11-04'],
+      ['신환','101','1진료실','','M/18세','주사경과','예시 A','2026-11-09'],
+      ['신환','104','2진료실','','M/60세','','예시 D','2026-11-12']
+    ];
+    const files={carm:[book('씨암',[['차트번호','처방일자','진료실','처방코드'],['101','2026-11-01','1진료실','C-ARM']])]};
+    if(mode==='bit') files.main=[book('외래환자',rows)];
+    else {
+      const all=rows.slice(1);
+      files.main=['1진료실','2진료실'].map(room=>book(room,[rows[0],...all.filter(r=>r[2]===room&&r[0]!=='재진')]));
+      files.visits=[book('내원',[rows[0],...all])];
+      files.injections=[book('주사',[rows[0],...all.filter(r=>r[3])])];
+    }
+    parsed=ClinicImport.parse(mode,files);
+    $('custom').hidden=false;
+    $('uploads').open=false;
+    apply();
+  }
+  for (const f of fields) f.onchange=process;
+  $('form').onsubmit=e=>{e.preventDefault();apply();};
+  $('clearDates').onclick=()=>{ $('start').value='';$('end').value='';if(parsed)apply(); };
+  $('reset').onclick=reset;
+  $('demo').onclick=example;
+  for(const id of ['start','end','keyword','codes']) $(id).oninput=()=>{
+    if(result) status('조회 조건이 바뀌었습니다. 기간 적용을 누르면 아래 결과가 갱신됩니다.');
+  };
+})();

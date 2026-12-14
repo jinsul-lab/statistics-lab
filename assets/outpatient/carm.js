@@ -1,0 +1,137 @@
+/* C-arm prescriptions can qualify an existing injection, never create one. */
+(() => {
+  'use strict';
+  const text = value => String(value ?? '').trim();
+  const codeOf = value => text(value).normalize('NFKC').toLowerCase();
+  const percent = (count, total) => total ? (count * 100 / total).toFixed(1) + '%' : '—';
+  const average = (sum, n) => n ? (sum / n).toFixed(2) : '—';
+  const validDate = date => /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().slice(0, 10) === date;
+
+  function visitKey(row) {
+    const id = text(row.id), room = text(row.room);
+    if (!id || !room || room === '미지정' || !validDate(row.date)) return '';
+    return JSON.stringify([id, row.date, room]);
+  }
+
+  function match(rows, carm = [], start, end, extraCodes = []) {
+    const extra = new Set(Array.from(extraCodes, codeOf).filter(Boolean));
+    const unique = new Set(), eligible = new Set();
+    let raw = 0, missing = 0;
+    for (const item of carm) {
+      const code = codeOf(item.code);
+      if (code.includes('arthro') || (!/^(?:c[\s.-]*arm|씨암)/.test(code) && !extra.has(code))) continue;
+      raw++;
+      const key = visitKey(item);
+      if (!key) { missing++; continue; }
+      if (unique.has(key)) continue;
+      unique.add(key);
+      if ((!start || item.date >= start) && (!end || item.date <= end)) eligible.add(key);
+    }
+    const matched = new Set(), seen = new Set();
+    const marked = rows.map(row => {
+      const key = eligible.size ? visitKey(row) : '';
+      const candidate = eligible.has(key);
+      if (candidate) seen.add(key);
+      const carm = candidate && row.shot === true && !matched.has(key);
+      if (carm) matched.add(key);
+      return { ...row, carm };
+    });
+    const message = '씨암 원본 ' + raw + '행 · 고유 ' + unique.size + '건 · 기간 내 ' + eligible.size +
+      '건 중 외래 매칭 ' + matched.size + '건 · 마취료 표시 없음 ' + (seen.size - matched.size) +
+      '건 · 미매칭 ' + (eligible.size - seen.size) + '건 · 필수값 누락 ' + missing + '건';
+    return { rows: marked, hasCarm: unique.size > 0, message };
+  }
+
+  const columns = ['진료실', '초진환자', '초진 씨암건수', '씨암처방률', '기타건수', '기타처방률',
+    '재진내원', '재진 씨암건수', '씨암처방률', '기타건수', '기타처방률',
+    '고유환자', '전체 씨암건수', '씨암처방률', '기타건수', '기타처방률',
+    '평균 주사간격 씨암(일)', '기타(일)', '전체(일)', '평균 주사횟수 씨암(회)', '기타(회)', '전체(회)', '씨암 비중'];
+
+  function breakdown(visits, displayCount = visits.length) {
+    let carm = 0, other = 0;
+    for (const r of visits) {
+      if (r.shot) r.carm ? carm++ : other++;
+    }
+    return [displayCount, carm, percent(carm, visits.length), other, percent(other, visits.length)];
+  }
+
+  function injectionHistory(shots) {
+    const dates = new Map();
+    for (const row of shots) {
+      if (!dates.has(row.id)) dates.set(row.id, new Set());
+      if (row.date) dates.get(row.id).add(Date.parse(row.date) / 86400000);
+    }
+    const gaps = [];
+    for (const distinct of dates.values()) {
+      const days = Array.from(distinct).sort((a, b) => a - b);
+      for (let i = 1; i < days.length; i++) gaps.push(days[i] - days[i - 1]);
+    }
+    return {
+      gaps, meanDays: average(gaps.reduce((a, b) => a + b, 0), gaps.length),
+      meanShots: average(shots.length, dates.size)
+    };
+  }
+
+  function intervalTable(history) {
+    const result = [['주사간격', '씨암 건수', '씨암 비율', '기타주사 건수', '기타주사 비율', '전체주사 건수', '전체주사 비율']];
+    const counts = history.map(({ gaps }) => {
+      const bins = Array(14).fill(0);
+      for (const gap of gaps) bins[Math.min(14, gap) - 1]++;
+      return bins;
+    });
+    for (let i = 0; i < 14; i++) {
+      result.push([i === 13 ? '14일 이상' : (i + 1) + '일',
+        ...counts.flatMap((bins, j) => [bins[i], percent(bins[i], history[j].gaps.length)])]);
+    }
+    return result;
+  }
+
+  function frequencyTable(first, byType, max) {
+    // Include follow-up injections in the observation window from each patient's
+    // first initial visit. Earlier injections do not belong to this cohort.
+    const since = new Map();
+    for (const row of first) {
+      if (row.date && (!since.has(row.id) || row.date < since.get(row.id))) since.set(row.id, row.date);
+    }
+    const labels = Array.from({ length: max }, (_, i) => i + 1 + (i + 1 === max ? '회 이상' : '회'));
+    const result = [['구분', '주사환자수', ...labels.flatMap(l => [l + ' 환자수', l + ' 비율'])]];
+    ['씨암', '기타주사', '총주사'].forEach((label, i) => {
+      const counts = new Map();
+      for (const row of byType[i]) {
+        if (since.has(row.id) && row.date >= since.get(row.id)) {
+          counts.set(row.id, (counts.get(row.id) || 0) + 1);
+        }
+      }
+      const bins = Array(max).fill(0);
+      for (const n of counts.values()) bins[Math.min(n, max) - 1]++;
+      result.push([label, counts.size, ...bins.flatMap(n => [n, percent(n, counts.size)])]);
+    });
+    return result;
+  }
+
+  function report(rows, rooms, max = 5) {
+    const grouped = new Map(rooms.map(room => [room, []]));
+    for (const row of rows) grouped.get(row.room)?.push(row);
+    const summary = [columns.slice()];
+    function append(label, visits) {
+      const first = visits.filter(r => r.kind !== 'return');
+      const repeat = visits.filter(r => r.kind === 'return');
+      const patients = new Set(visits.map(r => r.id)).size;
+      const shots = visits.filter(r => r.shot);
+      const byType = [shots.filter(r => r.carm), shots.filter(r => !r.carm), shots];
+      const history = byType.map(injectionHistory);
+      summary.push([label, ...breakdown(first), ...breakdown(repeat), ...breakdown(visits, patients),
+        ...history.map(h => h.meanDays), ...history.map(h => h.meanShots),
+        percent(byType[0].length, shots.length)]);
+      return { first, byType, history };
+    }
+    for (const [room, visits] of grouped) append(room, visits);
+    const { first, byType, history } = append('전체', rows);
+    const limit = Math.min(100, Math.max(1, Math.trunc(Number(max)) || 5));
+    return { summary, frequency: frequencyTable(first, byType, limit), intervals: intervalTable(history) };
+  }
+
+  globalThis.ClinicCarm = { match, report };
+  if (typeof module !== 'undefined' && module.exports) module.exports = globalThis.ClinicCarm;
+})();
