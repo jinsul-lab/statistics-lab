@@ -155,6 +155,42 @@
     return {conversion,oneShot};
   }
 
+  // Only the interval data has a third state. A null type contributes to total
+  // dates but not to either treatment group. Keep encounter and billing rows intact.
+  function intervalShots(mode, repeats, rows, rx, warnings) {
+    const events = rows.filter(r => r.shot && r.date);
+    if (!rx.length) return events;
+    const unresolved = new Set();
+    const confirmed = new Set();
+    const visit = r => JSON.stringify([r.id, r.date, r.room]);
+    if (mode === 'ys') {
+      for (const r of rx) {
+        if (r.dedicated && (!r.room || r.room === '미지정')) unresolved.add(key(r.id, r.date));
+      }
+      if (!unresolved.size) return events;
+    } else {
+      if (!repeats?.size) return events;
+      for (const r of events) if (r.carm) confirmed.add(visit(r));
+      if (!confirmed.size) return events;
+    }
+    let excluded = 0;
+    for (let i = 0; i < events.length; i++) {
+      const r = events[i];
+      if (r.carm !== false) continue;
+      if (mode === 'ys') {
+        if (!unresolved.has(key(r.id, r.date))) continue;
+      } else {
+        if (!repeats.has(r.index) || !confirmed.has(visit(r))) continue;
+      }
+      events[i] = { ...r, carm: null };
+      excluded++;
+    }
+    if (excluded) warnings.push(mode === 'ys'
+      ? '씨암 진료실을 확인할 수 없는 주사 ' + excluded + '건은 전체 간격에만 포함했습니다.'
+      : '씨암과 동일한 외래 중복 행 ' + excluded + '건은 기타 주사간격에서 제외했습니다.');
+    return events;
+  }
+
   function compute(mode,parsed,options={}) {
     const {start='',end='',keyword='',overrides=new Map(),extraCodes=[]} = options;
     if (start && end && start>end) throw new Error('시작일이 종료일보다 늦습니다.');
@@ -197,7 +233,7 @@
       ageStats.push(total);
     }
     const daily = [...group(rows.filter(r=>r.date),r=>r.date)].map(([date,items])=>({...stats(items,'전체','전체',{...ctx,extraShots:new Map()}),date}));
-    const shotRows=rows.filter(r=>r.shot&&r.date).concat(missing.map(r=>({
+    const shotRows=intervalShots(mode,parsed.repeatedBitShots,rows,rx,warnings).concat(missing.map(r=>({
       id:r.id,date:r.date,room:r.room,shot:true,carm:null
     })));
     const dated=all.filter(r=>r.date);
