@@ -34,7 +34,7 @@
 .viz-path{stroke-width:2.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .viz-line small{position:absolute;top:103%;transform:translateX(-50%);white-space:nowrap}
 .viz-rule{width:100%;position:absolute;border-top:1px dashed #c9dad5}
-.viz-rule span{position:absolute;font-size:12px;color:#526965;right:calc(100% + 8px);transform:translateY(-50%)}
+.viz-rule span{position:absolute;font-size:12px;color:#526965;right:calc(100% + 8px);transform:translateY(-50%);white-space:nowrap;overflow-wrap:normal}
 .viz-marker span{position:absolute;top:0;height:98%;border-left:1px dashed #42655d}
 .viz-marker b{position:absolute;width:11px;height:11px;border-radius:50%;border:2px solid white;box-shadow:0 1px 5px #243c3d60;transform:translate(-50%,-50%)}
 .viz-line input{opacity:0;cursor:crosshair;margin:0;padding:0;touch-action:pan-y}
@@ -79,7 +79,8 @@
  .viz-breakdown{min-width:0}
 }
 @media(max-width:550px){
- .viz-line{min-height:154px;margin-left:28px}
+ .viz-line{min-height:154px;margin-left:34px}
+ .viz-rule span{font-size:11px}
  .viz-legend button{padding-inline:7px}
  .viz-top h2{font-size:17px}
  .viz-top button{font-size:12px}
