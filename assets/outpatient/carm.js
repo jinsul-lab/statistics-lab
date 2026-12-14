@@ -20,7 +20,7 @@
     let raw = 0, missing = 0;
     for (const item of carm) {
       const code = codeOf(item.code);
-      if (code.includes('arthro') || (!/^(?:c[\s.-]*arm|씨암)/.test(code) && !extra.has(code))) continue;
+      if (code.includes('arthro') || (!/^(?:c[\s-]*arm|씨암)/.test(code) && !extra.has(code))) continue;
       raw++;
       const key = visitKey(item);
       if (!key) { missing++; continue; }
