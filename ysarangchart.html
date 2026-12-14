@@ -1,788 +1,86 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <title>의사랑 연령별 통계</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <style>
-    :root{
-      --bg:#f6f6f7; --card:#ffffff; --text:#111827; --muted:#6b7280;
-      --border:#e5e7eb; --thead:#f3f4f6; --hover:#f9fafb; --group:#cbd5e1;
-      --accent:#22d3ee;
-    }
-    *{box-sizing:border-box}
-    body{margin:0; background:var(--bg); color:var(--text);
-      font-family:system-ui,-apple-system,Segoe UI,Roboto,'Apple SD Gothic Neo','Noto Sans KR',Arial,sans-serif;}
-    
-    /* ===== JINSUL 디자인 통합 (요청 사항 반영) ===== */
-    header{padding:24px 16px 0; text-align:center;}
-    header .logo {
-      width:170px; max-width:70vw; height:auto; display:block; margin:0 auto 10px;
-      filter: grayscale(1) saturate(0) brightness(.45) contrast(1.15);
-    }
-
-    .wm {
-      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
-      pointer-events:none; z-index:0;
-    }
-    .wm img {
-      width:min(760px, 78vw); opacity:.10; user-select:none;
-      filter: grayscale(1) saturate(0) brightness(.65) contrast(1.05);
-    }
-    
-    body > * { position:relative; z-index:1; }
-
-    /* 표 및 카드 투명도 10% + 블러 1px */
-    .card, table, .metric {
-      background: rgba(255, 255, 255, 0.10) !important;
-      backdrop-filter: blur(1px);
-      -webkit-backdrop-filter: blur(1px);
-    }
-    /* =========================================== */
-
-    h1{margin:0 0 6px; font-size:24px; font-weight:800; color:#0f172a}
-    p.sub{margin:0; color:var(--muted); font-size:13px}
-    .wrap{padding:16px; max-width:1200px; margin:0 auto}
-    .card{border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:0 2px 6px rgba(0,0,0,.05); margin-top:12px}
-    .card-title{margin:0 0 8px; font-weight:700; color:#111827}
-    .grid{display:grid; gap:10px; grid-template-columns:1fr 1fr 1fr auto}
-    label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px}
-    input[type=file]{width:100%; padding:10px; border-radius:10px; border:1px dashed var(--border); background:rgba(255,255,255,0.4); color:var(--text)}
-    input[type=date]{width:100%; height:38px; padding:8px 10px; border-radius:10px; border:1px solid var(--border); background:rgba(255,255,255,0.55); color:var(--text)}
-    .date-grid{display:grid; gap:10px; grid-template-columns:1fr 1fr auto; align-items:end; margin-top:12px}
-    @media (max-width: 760px){.grid,.date-grid{grid-template-columns:1fr}.right{justify-content:flex-start}}
-    button{height:38px; border-radius:10px; border:1px solid var(--border);
-      background:radial-gradient(120% 120% at 0% 0%,rgba(34,211,238,.25),rgba(34,211,238,.1));
-      color:#0f172a; font-weight:700; cursor:pointer; padding:0 12px;}
-    button:disabled{opacity:.5; cursor:not-allowed}
-    .right{display:flex; gap:8px; justify-content:flex-end}
-
-    .summary{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:6px}
-    .metric{padding:12px; border-radius:12px; border:1px solid var(--border)}
-    .metric h3{margin:0; font-size:12px; color:var(--muted)}
-    .metric p{margin:6px 0 0; font-size:22px; font-weight:800}
-
-    .table-card{overflow:auto; margin-top:10px}
-    table{width:100%; border-collapse:collapse; table-layout:fixed; border:1px solid var(--border); border-radius:12px; overflow:hidden;}
-    th,td{border-bottom:1px solid var(--border); padding:10px 8px; text-align:center; word-break:keep-all; white-space:normal; font-size:12px;}
-    th{position:sticky; top:0; background:var(--thead) !important; z-index:1; color:#0f172a}
-    tbody tr:hover td{background:rgba(0,0,0,0.05)}
-
-    .dist-merged{display:none}
-    .compact .dist-col{display:none}
-    .compact .dist-merged{display:table-cell}
-
-    @media print {
-      .no-print { display: none !important; }
-      body { background: #fff; }
-      .card, table { background: #fff !important; backdrop-filter: none !important; }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>의사랑 통계 계산기 · JINSUL</title>
+  <link rel="stylesheet" href="assets/outpatient/app.css">
+  <link rel="stylesheet" href="assets/outpatient/age.css">
+  <script defer src="assets/sheetjs-0.20.3/xlsx.full.min.js"></script>
+  <script defer src="assets/outpatient/import.js"></script>
+  <script defer src="assets/outpatient/carm.js"></script>
+  <script defer src="assets/outpatient/engine.js"></script>
+  <script defer src="assets/outpatient/tables.js"></script>
+  <script defer src="assets/outpatient/weekly.js"></script>
+  <script defer src="assets/outpatient/age.js"></script>
+  <script defer src="assets/outpatient/app.js"></script>
 </head>
-<body>
-  <div class="wm" aria-hidden="true"><img src="jinsul-logo.png" alt=""></div>
-
-  
-  
-  <header>
-    <img src="jinsul-logo.png" alt="JINSUL" class="logo" />
-    <h1>의사랑 연령별 통계</h1>
-    <p class="sub">진료실별 연령 통계 및 초진 당일 주사·내원 현황.</p>
-  </header>
-
-  <div class="wrap">
-    <div class="card"> 
-
-
-<div class="card no-print">
-  <div class="grid">
-    <!-- 키워드 입력 / 파일 input / 파일 선택 버튼 -->
-  </div>
-
-      
-      <div class="grid">
-        <div>
-          <label>초진 파일(진료실별 또는 담당의별)</label>
-          <label>진료실별 또는 담당의별로 초진 파일을 받아주세요</label>
-          <label>🚫진료실이 여러개면 꼭! 진료실별 초진 파일 받아주세요🚫</label>
-          <input type="file" id="clinicFiles" multiple accept=".xlsx,.xls" />
-        </div>
-        <div>
-          <label>주사 파일</label>
-          <label>리도카인, 엠카인 등 마취제 파일 / 초진일과 같은 주사일만 인정됩니다</label>
-          <label>❤️진료실별로 받지 않아도 됩니다❤️</label>     
-          <input type="file" id="bFile" accept=".xlsx,.xls" />
-        </div>
-        <div>
-          <label>총 환자(초진+재진)</label>
-          <label>초진, 재진 진찰료 파일 각각 받아서 1개로 합쳐도 됩니다❗</label>
-          <label>❤️진료실별로 받지 않아도 됩니다❤️</label>
-          <input type="file" id="vFile" accept=".xlsx,.xls" />
-        </div>
-        <div class="right">
-          <button id="runBtn">통계 계산</button>
-
-        </div>
+<body data-mode="ys">
+  <header><nav>
+    <a class="brand" href="index.html"><img src="jinsul-logo.png" alt="JINSUL"> 통계 계산기</a>
+    <a class="switch" href="bitchart.html">비트 계산기 →</a>
+  </nav></header>
+  <main>
+    <div class="heading">
+      <div><h1>의사랑 외래 통계</h1>
+        <p>진료실별 초진 자료를 주사일·내원일과 연결해 이후 방문을 추적합니다.</p>
       </div>
-      <div class="date-grid">
-        <div>
-          <label>조회 시작일</label>
-          <input type="date" id="startDate" />
+      <div class="tools"><button id="demo">예시로 보기</button><button id="reset">초기화</button></div>
+    </div>
+    <noscript>통계를 계산하려면 브라우저에서 JavaScript를 사용할 수 있어야 합니다.</noscript>
+    <details open class="panel inputs" id="uploads">
+      <summary>자료 선택 <span>엑셀 · CSV</span></summary>
+      <form id="form">
+        <div class="files ys">
+          <label class="slot"><b>진료실별 초진 <small>필수 · 복수 선택</small></b>
+            <span>예시 1진료실.xlsx · 차트번호, 초진일, 생년월일</span><input type="file" id="mainFile" data-file="main" accept=".xlsx,.xls,.csv" multiple>
+          </label>
+          <label class="slot"><b>주사 내역 <small>선택</small></b>
+            <span>주사 파일(b) · 차트번호와 처방일 또는 진료일</span><input type="file" id="injectionsFile" data-file="injections" accept=".xlsx,.xls,.csv" multiple>
+          </label>
+          <label class="slot"><b>내원 내역 <small>선택</small></b>
+            <span>내원 파일(v) · 차트번호와 내원일 또는 진료일</span><input type="file" id="visitsFile" data-file="visits" accept=".xlsx,.xls,.csv" multiple>
+          </label>
         </div>
-        <div>
-          <label>조회 종료일</label>
-          <input type="date" id="endDate" />
+        <details class="optional"><summary>씨암 처방 · 내원경로 파일 추가</summary>
+          <div class="files"><label class="slot"><b>씨암 처방</b><span>처방코드·차트번호·처방일자·진료실</span><input type="file" id="carmFile" data-file="carm" accept=".xlsx,.xls,.csv" multiple></label>
+          <label class="slot"><b>내원경로</b><span>주사 1회자 연락처 매칭</span><input type="file" id="routeFile" data-file="route" accept=".xlsx,.xls,.csv" multiple></label></div>
+        </details>
+        <label id="custom" hidden>추가 씨암 코드 <input id="codes" placeholder="병원 코드가 있으면 쉼표로 구분"> <small>기본 인식은 C-ARM·씨암 계열이며 arthro는 제외합니다.</small></label>
+        <div class="filters">
+          <label>시작일<input type="date" id="start"></label>
+          <label>종료일<input type="date" id="end"></label>
+          <label class="grow">접수메모 키워드<input type="search" id="keyword" placeholder="예시  PT만, 충격파 중 하나"></label>
+          <button type="button" id="clearDates">전체 기간</button>
+          <button type="submit" class="primary" id="run">통계 계산</button>
         </div>
-        <div class="right">
-          <button id="clearDateBtn" type="button">기간 초기화</button>
-        </div>
+      </form>
+      <p class="privacy">선택한 파일은 이 탭에서만 계산합니다. 주간표의 직접 입력한 집계값만 이 브라우저에 저장됩니다.</p>
+    </details>
+    <div role="status" id="status"></div>
+    <div id="report" hidden>
+      <div class="heading sub"><div><h2 id="period">조회 결과</h2><p id="count"></p></div>
+        <div class="tools"><button id="weekly" class="primary">주간통계 데이터</button><button id="newAge">신환 연령별 내원</button>
+          <button id="export">통합 엑셀</button><button id="print">인쇄</button></div>
       </div>
-      <p style="color:var(--muted);font-size:12px;margin:8px 0 0">📅 기간을 선택하면 해당 기간 안의 초진일·주사일·내원일만 기준으로 통계가 계산됩니다. 비워두면 전체 기간으로 계산됩니다.</p>
-
-      <div class="right" style="margin-top:8px">
-        <button id="toggleCompactBtn" title="표를 한 페이지로 보기">컴팩트 보기</button>
-        <button id="downloadBtn" disabled>결과 다운로드(.xlsx)</button>
-        <button id="clearBtn">초기화</button>
+      <div id="notes"></div>
+      <div class="kpis" id="metrics"></div>
+      <div class="panels" id="sections"></div>
+    </div>
+    <div id="guide" class="panel">
+      <h2>자료 준비와 집계 기준</h2>
+      <div class="explain">
+        <div><h3>01　진료실별 파일</h3><p>여러 진료실을 함께 선택하세요. 진료실 열이 없으면 파일명에서 진료실을 찾습니다. 주사·내원일은 차트와 날짜별로 한 번씩 셉니다.</p></div>
+        <div><h3>02　초진 판정</h3><p>신환과 90일 초진을 포함합니다. 중복 초진은 직전 진료일과 90일 이상 차이가 나는지 확인하고 직접 바꿀 수 있습니다.</p></div>
+        <div><h3>03　주사와 내원</h3><p>초진 당일 주사와 이후 최초 주사를 구분합니다. 주간표는 일요일부터 토요일까지 최근 4주와 선택한 달을 비교합니다.</p></div>
       </div>
-      <p style="color:var(--muted);font-size:12px;margin:8px 0 0">⚠️ 모든 파일은 브라우저 내에서만 처리됩니다.</p>
     </div>
-
-    <!-- 상단 요약 지표 -->
-    <div class="summary" id="summary" style="display:none">
-      <div class="metric"><h3>전체 초진환자수</h3><p id="m-total">-</p></div>
-      <div class="metric"><h3>초진 당일 주사처방률</h3><p id="m-inj-rate">-</p></div>
-      <div class="metric"><h3>초진 평균 내원횟수</h3><p id="m-visit-avg">-</p></div>
-      <div class="metric"><h3>재내원율(2회 이상)</h3><p id="m-revisit">-</p></div>
-    </div>
-
-    <div class="card table-card">
-      <h3 class="card-title">요약 통계 (전체 / 각 진료실)</h3>
-      <div id="output"></div>
-    </div>
-
-    <div class="card table-card" id="ageCard">
-      <h3 class="card-title">연령대별 통계 (진료실별)</h3>
-      <div id="byAgeOutput"></div>
-    </div>
-  </div>
-
-  <script>
-    const $ = (sel) => document.querySelector(sel);
-
-    /* ===== 유틸 ===== */
-    function excelDateToISO(v) {
-      if (v == null || v === '') return '';
-      if (typeof v === 'string') {
-        // 2024-01-02, 2024/01/02, 20240102 등 처리
-        const s = v.trim();
-        if (!s) return '';
-        const m = s.match(/(\d{4})[^\d]?(\d{1,2})[^\d]?(\d{1,2})/);
-        if (m) {
-          const y = m[1], mo = String(m[2]).padStart(2,'0'), d = String(m[3]).padStart(2,'0');
-          return `${y}-${mo}-${d}`;
-        }
-        return s;
-      }
-      if (typeof v === 'number') {
-        const utc_days = Math.floor(v - 25569);
-        const utc_value = utc_days * 86400;
-        const d = new Date(utc_value * 1000);
-        const y=d.getUTCFullYear(), m=String(d.getUTCMonth()+1).padStart(2,'0'), dd=String(d.getUTCDate()).padStart(2,'0');
-        return `${y}-${m}-${dd}`;
-      }
-      if (v instanceof Date) {
-        const y=v.getFullYear(), m=String(v.getMonth()+1).padStart(2,'0'), d=String(v.getDate()).padStart(2,'0');
-        return `${y}-${m}-${d}`;
-      }
-
-      return String(v);
-    }
-
-    function normalizeDateInput(v){
-      if (!v) return '';
-      const s = String(v).trim();
-      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      return m ? s : excelDateToISO(s);
-    }
-
-    function isDateInRange(date, startDate, endDate){
-      const d = normalizeDateInput(date);
-      if (!d) return false;
-      const s = normalizeDateInput(startDate);
-      const e = normalizeDateInput(endDate);
-      if (s && d < s) return false;
-      if (e && d > e) return false;
-      return true;
-    }
-
-    function getSelectedDateRange(){
-      return {
-        startDate: $('#startDate')?.value || '',
-        endDate: $('#endDate')?.value || ''
-      };
-    }
-
-    function calculateAge(rrn) {
-      if (!rrn || typeof rrn !== 'string') return null;
-      const s = rrn.trim();
-      if (!s.includes('-')) return null;
-      const [ymd, tail] = s.split('-');
-      if (!ymd || !tail || ymd.length !== 6 || tail.length < 1) return null;
-      const g = tail[0];
-      let century;
-      if ('1256'.includes(g)) century=1900;
-      else if ('3478'.includes(g)) century=2000;
-      else return null;
-      const yy=parseInt(ymd.slice(0,2),10), mm=parseInt(ymd.slice(2,4),10), dd=parseInt(ymd.slice(4,6),10);
-      const birth = new Date(century+yy, mm-1, dd); if (isNaN(birth)) return null;
-      const today=new Date();
-      let age=today.getFullYear()-birth.getFullYear();
-      const m=today.getMonth()-birth.getMonth();
-      if (m<0 || (m===0 && today.getDate()<birth.getDate())) age--;
-      return age;
-    }
-
-    function parseAgeFromBirthish(val){
-      if (!val) return null;
-      const s = String(val).replace(/\D/g,'');
-      if (s.length === 8) { // YYYYMMDD
-        const y = parseInt(s.slice(0,4),10);
-        if (!y) return null;
-        const today = new Date();
-        return today.getFullYear()-y;
-      }
-      if (s.length === 6) { // YYMMDD -> 1900s 가정 (의사랑 일부 양식)
-        const yy = parseInt(s.slice(0,2),10);
-        const y = 1900 + yy;
-        const today = new Date();
-        return today.getFullYear()-y;
-      }
-      return null;
-    }
-
-    function getAgeBand(age) {
-      if (age == null || isNaN(age)) return '미상';
-      if (age < 18) return '0-18세 미만';
-      if (age < 30) return '18세 이상~20대';
-      if (age < 40) return '30대';
-      if (age < 50) return '40대';
-      if (age < 60) return '50대';
-      if (age < 70) return '60대';
-      return '70대 이상';
-    }
-
-    // 헤더 자동 탐지 빌더: id/날짜 헤더 후보를 보고 열 인덱스 찾아서 카운트
-    function buildCountMapByHeader(data, idHeaderCandidates, dateHeaderCandidates, startDate='', endDate='') {
-      const countMap = {};
-      if (!data || !data.length) return countMap;
-
-      // 헤더 행 찾기 (상위 15행 탐색)
-      let headerRow = null, headerIdx = -1;
-      for (let i=0;i<Math.min(15, data.length);i++){
-        const row = data[i] || [];
-        const joined = row.map(x=>String(x||'')).join('');
-        if (/(차트|챠트|ID|아이디)/i.test(joined) || /(진료일|내원일|방문일|일자)/.test(joined)) {
-          headerRow = row; headerIdx = i; break;
-        }
-      }
-      if (!headerRow) headerRow = data[0], headerIdx = 0;
-
-      // 인덱스 결정
-      const headersLower = headerRow.map(h => String(h||'').toLowerCase());
-      const findIdx = (cands) => {
-        for (const c of cands) {
-          const idx = headersLower.findIndex(h => h.includes(c));
-          if (idx !== -1) return idx;
-        }
-        return -1;
-      };
-
-      const idIdx   = findIdx(idHeaderCandidates.map(s=>s.toLowerCase()));
-      const dateIdx = findIdx(dateHeaderCandidates.map(s=>s.toLowerCase()));
-      if (idIdx === -1 || dateIdx === -1) return countMap;
-
-      const seen = new Set();
-      const rows = data.slice(headerIdx+1);
-      rows.forEach(r=>{
-        const id = r[idIdx]?.toString().trim();
-        const date = excelDateToISO(r[dateIdx]);
-        if (!id || !date) return;
-        if (!isDateInRange(date, startDate, endDate)) return;
-        const u = id + '_' + date;
-        if (seen.has(u)) return;
-        seen.add(u);
-        countMap[id] = (countMap[id]||0)+1;
-      });
-      return countMap;
-    }
-
-
-
-    // 차트번호+날짜 기준 집계: 초진 당일 주사 여부 판정용
-    // 같은 환자·같은 날짜에 주사 처방이 여러 줄 있어도 1회 방문으로 계산
-    function buildCountMapByIdDateHeader(data, idHeaderCandidates, dateHeaderCandidates, startDate='', endDate='') {
-      const countMap = {};
-      if (!data || !data.length) return countMap;
-
-      let headerRow = null, headerIdx = -1;
-      for (let i=0;i<Math.min(15, data.length);i++){
-        const row = data[i] || [];
-        const joined = row.map(x=>String(x||'')).join('');
-        if (/(차트|챠트|ID|아이디)/i.test(joined) || /(진료일|내원일|방문일|일자|수납일)/.test(joined)) {
-          headerRow = row; headerIdx = i; break;
-        }
-      }
-      if (!headerRow) headerRow = data[0], headerIdx = 0;
-
-      const headersLower = headerRow.map(h => String(h||'').toLowerCase());
-      const findIdx = (cands) => {
-        for (const c of cands) {
-          const idx = headersLower.findIndex(h => h.includes(c));
-          if (idx !== -1) return idx;
-        }
-        return -1;
-      };
-
-      const idIdx   = findIdx(idHeaderCandidates.map(s=>s.toLowerCase()));
-      const dateIdx = findIdx(dateHeaderCandidates.map(s=>s.toLowerCase()));
-      if (idIdx === -1 || dateIdx === -1) return countMap;
-
-      const seen = new Set();
-      const rows = data.slice(headerIdx+1);
-      rows.forEach(r=>{
-        const id = r[idIdx]?.toString().trim();
-        const date = excelDateToISO(r[dateIdx]);
-        if (!id || !date) return;
-        if (!isDateInRange(date, startDate, endDate)) return;
-        const key = id + '_' + date;
-        if (seen.has(key)) return;
-        seen.add(key);
-        countMap[key] = (countMap[key]||0)+1;
-      });
-      return countMap;
-    }
-
-    const toPercent = (a,b) => b ? Math.round(a/b*100)+'%' : '0%';
-    const average = (arr) => arr.length ? arr.reduce((x,y)=>x+y,0)/arr.length : 0;
-    function fmt(v){
-      if (v===null || v===undefined) return '-';
-      const s=String(v).trim();
-      if (s==='' || /^nan/i.test(s) || /^nan%$/i.test(s)) return '-';
-      if (!isNaN(Number(s)) && Number(s)===0) return '-';
-      if (s==='0%') return '-';
-      return s;
-    }
-
-    /* ===== 계산 ===== */
-    function computeStats(merged){
-      const byRoom = { '전체':[...merged] };
-      merged.forEach(r=>{ (byRoom[r.room]??=([])).push(r); });
-      const result=[];
-      for(const [label, total] of Object.entries(byRoom)){
-        const inj = total.filter(r=>r.firstDayInj>0);
-        const adult = total.filter(r=>(r.age??0)>=18);
-        const adultInj = adult.filter(r=>r.firstDayInj>0);
-        const avgInj = average(inj.map(r=>r.injTotal));
-        const avgVisitAmongInj = average(inj.map(r=>r.visit));
-        const visitAvgAll = average(total.map(r=>r.visit));
-        const cnt1 = total.filter(r=>r.visit===1).length;
-        const cnt2 = total.filter(r=>r.visit===2).length;
-        const cnt3 = total.filter(r=>r.visit===3).length;
-        const cnt4 = total.filter(r=>r.visit===4).length;
-        const cnt5 = total.filter(r=>r.visit===5).length;
-        const cnt6 = total.filter(r=>r.visit===6).length;
-        const cnt7 = total.filter(r=>r.visit===7).length;
-        const cnt8p= total.filter(r=>r.visit>=8).length;
-        const revisit2pAll = total.filter(r=>r.visit>=2).length;
-        const revisit2pInj = inj.filter(r=>r.visit>=2).length;
-        result.push({
-          '구분':label,
-          '초진환자수':total.length,
-          '초진 주사환자수':inj.length,
-          '초진 당일 주사처방률':toPercent(inj.length,total.length),
-          '초진 주사치료 평균 주사횟수':inj.length?avgInj.toFixed(2):'-',
-          '초진 주사치료 평균 내원횟수':inj.length?avgVisitAmongInj.toFixed(2):'-',
-          '초진 주사환자 재진률(2회 이상)':inj.length?toPercent(revisit2pInj,inj.length):'-',
-          '(18세▲)초진환자수':adult.length,
-          '(18세▲)초진 주사수':adultInj.length,
-          '(18세▲)초진 주사처방률':adult.length?toPercent(adultInj.length,adult.length):'-',
-          '초진 평균 내원횟수':total.length?visitAvgAll.toFixed(2):'-',
-          '초진 재내원율':toPercent(revisit2pAll,total.length),
-          '1회 내원율':toPercent(cnt1,total.length),
-          '2회 내원율':toPercent(cnt2,total.length),
-          '3회 내원율':toPercent(cnt3,total.length),
-          '4회 내원율':toPercent(cnt4,total.length),
-          '5회 내원율':toPercent(cnt5,total.length),
-          '6회 내원율':toPercent(cnt6,total.length),
-          '7회 내원율':toPercent(cnt7,total.length),
-          '8회 이상 내원율':toPercent(cnt8p,total.length)
-        });
-      }
-      const order=['전체','1진료실','2진료실','3진료실','4진료실','5진료실','6진료실','7진료실','8진료실','9진료실','10진료실'];
-      result.sort((a,b)=>{const ai=order.indexOf(a['구분']),bi=order.indexOf(b['구분']);return (ai==-1)-(bi==-1)||ai-bi||a['구분'].localeCompare(b['구분'])});
-      return result;
-    }
-
-// 🔁 기존 computeAgeBandStats 를 이걸로 교체
-function computeAgeBandStats(merged){
-  // 방별로 모으기
-  const byRoom = {};
-  merged.forEach(r => {
-    (byRoom[r.room] ??= []).push(r);
-  });
-
-  // 숫자 진료실명(1진료실, 2진료실 …)은 숫자 기준 정렬, 그 외는 이름순
-  const roomKeys = Object.keys(byRoom).sort((a,b)=>{
-    const na = parseInt(a,10), nb = parseInt(b,10);
-    const an = !isNaN(na), bn = !isNaN(nb);
-    if (an && bn) return na - nb;
-    if (an) return -1;
-    if (bn) return 1;
-    return a.localeCompare(b);
-  });
-
-  const ORDER_BANDS = ['0-18세 미만','18세 이상~20대','30대','40대','50대','60대','70대 이상','미상'];
-  const rows = [];
-
-  // 공통 계산 헬퍼
-  const toPercent = (num, den) => den ? Math.round((num/den)*100)+'%' : '0%';
-  const average = (arr) => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0;
-
-  function pushBandRows(label, arr){
-    // 각 연령대 행들 먼저
-    const byBand = {};
-    arr.forEach(x=>{
-      const band = getAgeBand(x.age);
-      (byBand[band] ??= []).push(x);
-    });
-
-    for (const band of ORDER_BANDS){
-      const a = byBand[band] || [];
-      if (!a.length) continue;
-      const inj = a.filter(x=>x.firstDayInj>0);
-      const injN = inj.length;
-      const avgInj = injN ? average(inj.map(x=>x.injTotal)) : 0;
-      const avgVisit = average(a.map(x=>x.visit));
-      const revisit2p = a.filter(x=>x.visit>=2).length;
-
-      const cnt = (n)=>inj.filter(x=> n===8 ? x.injTotal>=8 : x.injTotal===n).length;
-      const rate = (n)=>toPercent(cnt(n), injN);
-
-      rows.push({
-        '진료실': label,
-        '연령대': band,
-        '초진환자수': a.length,
-        '초진 주사환자수': injN,
-        '초진 당일 주사처방률': toPercent(injN, a.length),
-        '초진 평균 내원횟수': avgVisit.toFixed(2),
-        '초진 재내원율(2회 이상)': toPercent(revisit2p, a.length),
-        '초진 주사치료 평균 주사횟수': avgInj.toFixed(2),
-        '주사 1회(%)': rate(1),
-        '2회(%)': rate(2),
-        '3회(%)': rate(3),
-        '4회(%)': rate(4),
-        '5회(%)': rate(5),
-        '6회(%)': rate(6),
-        '7회(%)': rate(7),
-        '8회 이상(%)': rate(8)
-      });
-    }
-
-    // 그 다음, 해당 진료실의 ‘전체’ 합계 행을 맨 아래에
-    if (arr.length){
-      const injAll = arr.filter(x=>x.firstDayInj>0);
-      const injAllN = injAll.length;
-      const avgInjAll = injAllN ? average(injAll.map(x=>x.injTotal)) : 0;
-      const avgVisitAll = average(arr.map(x=>x.visit));
-      const revisit2pAll = arr.filter(x=>x.visit>=2).length;
-
-      const cntA = (n)=>injAll.filter(x=> n===8 ? x.injTotal>=8 : x.injTotal===n).length;
-      const rateA = (n)=>toPercent(cntA(n), injAllN);
-
-      rows.push({
-        '진료실': label,
-        '연령대': '전체',
-        '초진환자수': arr.length,
-        '초진 주사환자수': injAllN,
-        '초진 당일 주사처방률': toPercent(injAllN, arr.length),
-        '초진 평균 내원횟수': avgVisitAll.toFixed(2),
-        '초진 재내원율(2회 이상)': toPercent(revisit2pAll, arr.length),
-        '초진 주사치료 평균 주사횟수': avgInjAll.toFixed(2),
-        '주사 1회(%)': rateA(1),
-        '2회(%)': rateA(2),
-        '3회(%)': rateA(3),
-        '4회(%)': rateA(4),
-        '5회(%)': rateA(5),
-        '6회(%)': rateA(6),
-        '7회(%)': rateA(7),
-        '8회 이상(%)': rateA(8)
-      });
-    }
-  }
-
-  // 🔹 각 진료실: 연령대들 → 맨 아래 ‘전체’
-  for (const room of roomKeys){
-    pushBandRows(room, byRoom[room]);
-  }
-
-  // 🔹 모든 진료실을 합친 최종 '전체' 블록을 표 맨 끝에 추가
-  if (merged.length){
-    pushBandRows('전체', merged);
-  }
-
-  return rows;
-}
-
-
-    /* ===== 렌더 ===== */
-    function renderTableSimple(data){
-      if (!data.length) return '';
-      const headers = Object.keys(data[0]);
-      let thead = '<tr>' + headers.map(h=>`<th>${h}</th>`).join('') + '</tr>';
-      let tbody = data.map(row=>(
-        '<tr>' + headers.map(h=>`<td>${fmt(row[h])}</td>`).join('') + '</tr>'
-      )).join('');
-      return `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
-    }
-
-    function renderTableGrouped(data, opts={}){
-      if (!data.length) return '';
-      const headers = Object.keys(data[0]);
-      const isCompact = !!opts.compact;
-      const distCols = ['주사 1회(%)','2회(%)','3회(%)','4회(%)','5회(%)','6회(%)','7회(%)','8회 이상(%)'];
-
-      let thead = '<tr><th>진료실</th>';
-      headers.slice(1).forEach(h=>{
-        const cls = distCols.includes(h) ? 'dist-col' : '';
-        thead += `<th class="${cls}">${h}</th>`;
-      });
-      if (isCompact) thead += '<th class="dist-merged">주사 회차 분포</th>';
-      thead += '</tr>';
-
-      const counts = {};
-      data.forEach(r => { counts[r['진료실']] = (counts[r['진료실']] || 0) + 1; });
-
-      let prev = null, tbody = '';
-      data.forEach(row=>{
-        let tr = '<tr>';
-        if (row['진료실'] !== prev){
-          tr += `<td rowspan="${counts[row['진료실']]}">${row['진료실']}</td>`;
-          prev = row['진료실'];
-        }
-        headers.slice(1).forEach(h=>{
-          const cls = distCols.includes(h) ? 'dist-col' : '';
-          tr += `<td class="${cls}">${fmt(row[h])}</td>`;
-        });
-        if (isCompact){
-          const merged = distCols.map(k=>`${k.replace('(%)','')}:${fmt(row[k])}`).join(' · ');
-          tr += `<td class="dist-merged">${merged}</td>`;
-        }
-        tr += '</tr>';
-        tbody += tr;
-      });
-
-      return `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
-    }
-
-    /* ===== 파일 처리 & 실행 ===== */
-    async function readXlsx(file){
-      const ab = await file.arrayBuffer();
-      const wb = XLSX.read(ab, { type:'array' });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      return XLSX.utils.sheet_to_json(sheet, { header:1, raw:true, defval:'' });
-    }
-
-    function normalizeRoomName(filename){
-      const base = filename.replace(/\.(xlsx|xls)$/i, '').replace(/진료실/g, '').trim();
-      const onlyNum = base.match(/\d+/)?.[0] ?? base;
-      return `${onlyNum}진료실`;
-    }
-
-    function exportXlsx(sheets, filename='초진_주사_내원_통계.xlsx'){
-      const wb = XLSX.utils.book_new();
-      for(const {name,rows} of sheets){
-        const ws = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(wb, ws, name);
-      }
-      XLSX.writeFile(wb, filename);
-    }
-
-    async function processFiles(){
-      const clinicFiles=$('#clinicFiles').files; const bFile=$('#bFile').files[0]; const vFile=$('#vFile').files[0];
-      if(!clinicFiles.length){alert('진료실 파일은 반드시 업로드해야 합니다');return;}
-      $('#runBtn').disabled=true; $('#runBtn').textContent='계산 중…';
-      try{
-        const clinic=[];
-        for(const f of clinicFiles){
-          clinic.push({name:normalizeRoomName(f.name), data:await readXlsx(f)});
-        }
-        const b = bFile? await readXlsx(bFile):null;
-        const v = vFile? await readXlsx(vFile):null;
-        runAnalysis({clinic,b,v});
-      }catch(e){
-        console.error(e); alert('파일 처리 중 오류가 발생했습니다.');
-      }finally{
-        $('#runBtn').disabled=false; $('#runBtn').textContent='통계 계산';
-      }
-    }
-
-    function runAnalysis(fileMap){
-      const seen=new Set(); const clinicRows=[];
-      const { startDate, endDate } = getSelectedDateRange();
-
-      // ===== 초진(진료실별) 파싱: 헤더 자동 탐지 =====
-      fileMap.clinic.forEach(room=>{
-        // 헤더행 찾기
-        let headerIndex = fileMapHeaderIndex(room.data, /(차트|챠트).*번호|차트번호|챠트번호/i);
-        if (headerIndex < 0) headerIndex = 0;
-        const header = room.data[headerIndex] || [];
-        const headersLower = header.map(h=>String(h||'').toLowerCase());
-
-        const idIdx   = findHeaderIndex(headersLower, ['차트','챠트','id','아이디']);
-        const rrnIdx  = findHeaderIndex(headersLower, ['주민','생년','생일','생년월일','생년월','rrn','등록번호']);
-        const dateIdx = findHeaderIndex(headersLower, ['진료일','초진일','내원일','방문일','일자','수납일']);
-
-        const rows = room.data.slice(headerIndex+1).filter(r => Array.isArray(r) && r.length > 0);
-
-        rows.forEach(r=>{
-          const id = idIdx>=0 ? r[idIdx]?.toString().trim() : r[0]?.toString().trim();
-          if (!id) return;
-
-          const rrnRaw = rrnIdx>=0 ? (r[rrnIdx]?.toString().trim()||'') : '';
-          const firstDate = dateIdx>=0 ? excelDateToISO(r[dateIdx]) : '';
-          if (!firstDate) return;
-          if (!isDateInRange(firstDate, startDate, endDate)) return;
-          // 나이 추정
-          let age = null;
-          if (rrnRaw && rrnRaw.includes('-')) age = calculateAge(rrnRaw);
-          else if (rrnRaw) age = parseAgeFromBirthish(rrnRaw);
-
-          if (age===null || isNaN(age) || age<0 || age>120) return;
-
-          const key = id + '_' + room.name;
-          if (seen.has(key)) return;
-          seen.add(key);
-
-          clinicRows.push({ id, age, room: room.name, firstDate });
-        });
-      });
-
-      // ===== 주사/방문 횟수: 헤더 기반 집계 =====
-      const bMap = fileMap.b
-        ? buildCountMapByIdDateHeader(fileMap.b,
-            ['차트','챠트','id','아이디'],
-            ['진료일','내원일','방문일','일자','수납일'],
-            startDate, endDate)
-        : {};
-
-      // 전체 주사횟수는 기존 기준처럼 환자별 '서로 다른 주사일자 수'로 집계
-      // 단, 초진주사환자 여부는 아래 merged에서 초진일자와 주사일자가 같은 경우만 인정
-      const bTotalMap = fileMap.b
-        ? buildCountMapByHeader(fileMap.b,
-            ['차트','챠트','id','아이디'],
-            ['진료일','내원일','방문일','일자','수납일'],
-            startDate, endDate)
-        : {};
-      const vMap = fileMap.v
-        ? buildCountMapByHeader(fileMap.v,
-            ['차트','챠트','id','아이디'],
-            ['진료일','내원일','방문일','일자','수납일'],
-            startDate, endDate)
-        : {};
-
-      const merged = clinicRows.map(r=>({
-        id:r.id, age:r.age, room:r.room, firstDate:r.firstDate,
-        // firstDayInj: 초진일자와 주사일자가 같은 경우만 1 이상
-        // injTotal: 해당 주사파일 기간 내 환자별 전체 주사일수(평균 주사횟수/회차분포용)
-        firstDayInj:bMap[r.id + '_' + r.firstDate]||0,
-        injTotal:bTotalMap[r.id]||0,
-        visit:vMap[r.id]||0
-      }));
-
-      if (!merged.length){
-        $('#summary').style.display='none';
-        $('#output').innerHTML = '<p style="color:var(--muted);font-size:13px;margin:0">선택한 기간에 해당하는 초진 데이터가 없습니다.</p>';
-        $('#byAgeOutput').innerHTML = '';
-        $('#downloadBtn').disabled=true;
-        return;
-      }
-
-      const stats = computeStats(merged);
-      const byAge = computeAgeBandStats(merged);
-
-      const overall = stats.find(s=>s['구분']==='전체');
-      if (overall){
-        $('#summary').style.display='grid';
-        $('#m-total').textContent=fmt(overall['초진환자수']);
-        $('#m-inj-rate').textContent=fmt(overall['초진 당일 주사처방률']);
-        $('#m-visit-avg').textContent=fmt(overall['초진 평균 내원횟수']);
-        $('#m-revisit').textContent=fmt(overall['초진 재내원율']);
-      }
-
-      $('#output').innerHTML = renderTableSimple(stats);
-      const isCompact = $('#ageCard').classList.contains('compact');
-      $('#byAgeOutput').innerHTML = renderTableGrouped(byAge, { compact: isCompact });
-
-      const downloadBtn=$('#downloadBtn');
-      downloadBtn.disabled=false;
-      downloadBtn.onclick=()=>exportXlsx([
-        { name:'요약_진료실', rows: stats },
-        { name:'연령대별_진료실', rows: byAge }
-      ]);
-    }
-
-    function fileMapHeaderIndex(data, regex){
-      for (let i=0;i<Math.min(15, data.length);i++){
-        const row = data[i]||[];
-        const joined = row.map(x=>String(x||'')).join('');
-        if (regex.test(joined)) return i;
-      }
-      // 못 찾으면 첫 4행 버리고 시작(기본 서식 보호)
-      return Math.min(4, data.length-1);
-    }
-
-    function findHeaderIndex(headersLower, keywords){
-      for (const kw of keywords){
-        const idx = headersLower.findIndex(h => h.includes(kw));
-        if (idx !== -1) return idx;
-      }
-      return -1;
-    }
-
-    // 이벤트
-    $('#runBtn').addEventListener('click', processFiles);
-    $('#clearDateBtn').addEventListener('click', ()=>{
-      $('#startDate').value=''; $('#endDate').value='';
-    });
-
-    $('#clearBtn').addEventListener('click', ()=>{
-      $('#clinicFiles').value=''; $('#bFile').value=''; $('#vFile').value='';
-      $('#startDate').value=''; $('#endDate').value='';
-      $('#output').innerHTML=''; $('#byAgeOutput').innerHTML='';
-      $('#summary').style.display='none'; $('#downloadBtn').disabled=true;
-    });
-    $('#toggleCompactBtn').addEventListener('click', ()=>{
-      const card = $('#ageCard');
-      card.classList.toggle('compact');
-      const isCompact = card.classList.contains('compact');
-      $('#toggleCompactBtn').textContent = isCompact ? '상세 열 보기' : '컴팩트 보기';
-      // 표는 다음 계산 시 컴팩트/상세가 반영됩니다.
-    });
-  </script>
-
-
-    <!-- ✅ 인쇄용 함수 (3️⃣) -->
-  <script>
-  function reorderForPrint() {
-    const wrap = document.querySelector('.wrap');
-    const summaryCard = document.querySelector('#summaryOutput')?.closest('.card');
-    const ageCard = document.querySelector('#output')?.closest('.card');
-    if (wrap && summaryCard && ageCard) {
-      wrap.insertBefore(summaryCard, ageCard);
-    }
-    window.print();
-  }
-  </script>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" id="close">닫기</button></div>
+    <div id="content"></div>
+  </dialog>
+  <div id="toast" role="status"></div>
 </body>
 </html>

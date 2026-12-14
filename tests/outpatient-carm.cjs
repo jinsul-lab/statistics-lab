@@ -1,0 +1,60 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { match, report } = require('../assets/outpatient/carm.js');
+
+function visit(id, date, room = '1진료실', kind = 'return', shot = true) {
+  return { id, date, room, kind, shot };
+}
+const rx = (row, code) => ({ id: row.id, date: row.date, room: row.room, code });
+const a = visit('01', '2026-11-01', '1진료실', 'new');
+const b = visit('02', '2026-11-02', '1진료실', '90', false);
+const c = visit('03', '2026-11-03', '2진료실', 'first');
+const raw = [
+  rx(a, 'C-ARM'), rx(a, '씨암1'), rx(b, 'c.arm'), rx(c, 'custom'),
+  rx({ ...a, id: '1' }, 'C ARM'), rx({ ...a, room: '2진료실' }, '씨암'),
+  rx({ ...a, date: '2026-10-31' }, 'carm'), rx({ ...a, date: '2026-11-04' }, 'carm'),
+  rx({ ...a, date: '' }, '씨암'), rx({ ...a, id: '' }, 'C-arm'), rx({ ...c, room: '미지정' }, '씨암'),
+  rx(c, 'C-arm Arthro'), rx(c, 'LA358'), rx(a, 'not C-ARM')
+];
+const source = [{ ...a, shot: false }, a, { ...a }, b, c];
+const matched = match(source, raw, '2026-11-01', '2026-11-03', ['CUSTOM']);
+assert.deepEqual(matched.rows.map(r => r.carm), [false, true, false, false, true]);
+assert.ok(source.every(r => !('carm' in r)));
+assert.equal(matched.hasCarm, true);
+assert.equal(matched.message, '씨암 원본 11행 · 고유 7건 · 기간 내 5건 중 외래 매칭 2건 · 마취료 표시 없음 1건 · 미매칭 2건 · 필수값 누락 3건');
+assert.equal(match(source, raw).rows[4].carm, false);
+assert.equal(match(source, raw.slice(-3)).hasCarm, false);
+assert.equal(match(source, raw.slice(8, 11)).hasCarm, false);
+assert.equal(match(source, [rx(c, 'C-arm arthro')], '', '', ['C-arm arthro']).hasCarm, false);
+assert.equal(match(matched.rows, []).rows.some(r => r.carm), false);
+assert.equal(match([c], [rx(c, 'LA358X')], '', '', ['LA358']).hasCarm, false);
+assert.equal(match([c], [rx(c, 'LA358')], '', '', ['LA358']).rows[0].carm, true);
+
+// Unsorted visits, room change, a same-day repeat, and a shot before the first visit.
+const visits = [
+  { ...visit('01', '2026-11-18', '2진료실'), carm: true },
+  { ...a, carm: true }, b, c,
+  visit('01', '2026-10-30'),
+  { ...visit('01', '2026-11-04'), carm: true },
+  visit('01', '2026-11-04'), visit('02', '2026-11-07'),
+  visit('99', '2026-11-08')
+];
+const rooms = ['1진료실', '2진료실'];
+const { summary, frequency, intervals } = report(visits, rooms, 3);
+assert.ok(summary.every(line => line.length === 23));
+assert.deepEqual(summary.map(line => line[0]), ['진료실', ...rooms, '전체']);
+assert.deepEqual(summary.at(-1), ['전체', 3, 1, '33.3%', 1, '33.3%', 6, 2, '33.3%', 4, '66.7%',
+  4, 3, '33.3%', 5, '55.6%', '8.50', '5.00', '6.33', '3.00', '1.25', '2.00', '37.5%']);
+assert.deepEqual(frequency[1], ['씨암', 1, 0, '0.0%', 0, '0.0%', 1, '100.0%']);
+assert.deepEqual(frequency[2], ['기타주사', 3, 3, '100.0%', 0, '0.0%', 0, '0.0%']);
+assert.deepEqual(frequency[3], ['총주사', 3, 2, '66.7%', 0, '0.0%', 1, '33.3%']);
+assert.equal(intervals.length, 15);
+assert.deepEqual(intervals[3], ['3일', 1, '50.0%', 0, '0.0%', 1, '33.3%']);
+assert.deepEqual(intervals[5], ['5일', 0, '0.0%', 1, '100.0%', 0, '0.0%']);
+assert.deepEqual(intervals[14], ['14일 이상', 1, '50.0%', 0, '0.0%', 1, '33.3%']);
+const filtered = report(visits.filter(r => r.room === rooms[1]), [rooms[1]]);
+assert.equal(filtered.intervals[14][1], 0);
+assert.equal(filtered.intervals[14][2], '—');
+assert.equal(filtered.frequency[3].length, 12);
+assert.equal(report([], []).summary.at(-1).includes('NaN'), false);
+console.log('C-arm: code filtering, location/date matching, counts, cohorts and intervals passed.');
