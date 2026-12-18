@@ -43,6 +43,7 @@ function report(source, mode, rows) {
   }
   return {
     get, table,
+    scope: (name, amounts) => run('rowMode='+JSON.stringify(name)+'; rowAmounts=new Set('+JSON.stringify(amounts)+'); applyServiceRule()'),
     service: () => Object.fromEntries(table('table1c')),
     select: amounts => run('serviceAmtSet = new Set(' + JSON.stringify(amounts) + '); applyServiceRule()'),
     exclude(value) {
@@ -105,6 +106,39 @@ for (const file of files) {
       for (const id of ['table1d','table1e','table1f']) {
         assert.deepEqual(page.table(id).at(-1).slice(1), ['4명','2명','2명','1명','50%']);
       }
+    });
+    test(mode + ' row filters match physically separated exports, including service and zero', () => {
+      const input = [
+        row(1,1,0), row(1,3,30000), row(2,1,20000), row(2,2,0),
+        row(3,1,0,'B'), row(3,5,0,'B'), row(3,6,30000,'B'), row(4,1,''), row(5,1,-100)
+      ];
+      const page = open(input);
+      page.select([0]);
+      for (const [scope, chosen, keep] of [
+        ['only', [0,30000], [0,1,3,4,5,6]],
+        ['except', [30000], [0,2,3,4,5]],
+        ['service', [], [0,3,4,5]],
+      ]) {
+        page.scope(scope, chosen);
+        const reference = open(keep.map(i => input[i]));
+        reference.select([0]);
+        reference.exclude(false);
+        for (const id of ['actualStaff','table1','table1_summary','table1a','table1c','table1d','table1e','table1f',
+          'table2','table3','table5','table6','table6_1','table7','table8','table8r','table8r2','table9','table10',
+          'table11','followGroups']) {
+          const actual = page.table(id), expected = reference.table(id);
+          const values = rows => rows.filter(r => r[0] !== '집계 범위');
+          assert.deepEqual(values(actual), values(expected), scope+' '+id);
+        }
+        for (const id of ['v-count','v-conv','v-ret','v-avgV','v-r7-sub','v-r14-sub','followSummary13']) {
+          assert.equal(page.get(id).textContent, reference.get(id).textContent, scope+' '+id);
+        }
+        assert.equal(page.get('svcExclude').checked, false);
+      }
+      page.scope('all', []);
+      assert.equal(page.get('svcExclude').checked, true);
+      page.select([]);
+      assert.equal(page.table('actualStaff').at(-1)[4], '9회');
     });
     test(mode + ' confirmed zero differs from an unknown denominator', () => {
       const page = open([row(1,1,0),row(1,2,0)]);

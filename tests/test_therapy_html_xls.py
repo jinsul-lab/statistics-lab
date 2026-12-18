@@ -126,6 +126,172 @@ class HtmlXlsReport(unittest.TestCase):
         self.page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(self.origin+"/")
                         else route.abort())
 
+    def upload_rows(self, rows, kind="html", extra_tables=()):
+        page = self.page
+        header = ["환자 차트", "이름", "치료사", "방문일", "신/재", "성별/연령", "치료부위", "금액"]
+        if kind == "html":
+            def table(data):
+                return "<table>" + "".join(
+                    "<tr>" + "".join(f"<td>{escape(str(c))}</td>" for c in r) + "</tr>"
+                    for r in [header, *data]) + "</table>"
+            content = (table(rows) + "".join(map(table, extra_tables))).encode()
+        else:
+            content = bytes(page.evaluate("""([rows,bookType])=>{
+                const book=XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),'synthetic');
+                return Array.from(new Uint8Array(XLSX.write(book,{type:'array',bookType})));
+            }""", [[header, *rows], kind]))
+            if kind == "biff8":
+                self.assertEqual(content[:4], bytes.fromhex("d0cf11e0"))
+        ext = "xls" if kind in ["html", "biff8"] else kind
+        name = f"test-{kind}.{ext}"
+        page.locator("#fileInput").set_input_files({"name": name, "mimeType": "application/octet-stream", "buffer": content})
+        expect(page.locator("#statusText")).to_contain_text(name)
+
+    def test_unknown_age_on_return_visit(self):
+        page = self.page
+        for mode in MODES:
+            page.goto(self.origin+f"/analysis_{mode}.html")
+            self.upload_rows([
+                ["X", "동명", "가", "20261001", "신환", "여/34", "목", 30000],
+                ["Y", "동명", "가", "20261001", "신환", "", "목", 20000],
+                ["X", "동명", "가", "20261002", "재진", "", "목", 20000],
+            ])
+            button(page, "priceBtns", "30,000원").click()
+            self.assertEqual(table_values(page, "#table1_summary", "목")[:3], ["1명", "2행", "2일"])
+            self.assertEqual(table_values(page, "#table1", "목")[-3:], ["1", "2", "2.00"])
+            self.assertIn("미상", page.locator("#table1 th").all_text_contents())
+
+    def test_excluded_demographics_never_fill_another_day(self):
+        page = self.page
+        for mode in MODES:
+            page.goto(self.origin+f"/analysis_{mode}.html")
+            self.upload_rows([
+                ["X", "동명", "가", "20261001", "재진", "남/51", "목", 30000],
+                ["X", "동명", "가", "20261002", "신환", "", "목", 20000],
+            ])
+            page.locator('[data-scope="only"]').click()
+            button(page, "rowPrices", "20,000원").click()
+            self.assertEqual(table_values(page, "#table3", "미상")[:3], ["1", "0", "0"])
+
+    def test_blank_continuation_across_formats(self):
+        page = self.page
+        for mode in MODES:
+            page.goto(self.origin+f"/analysis_{mode}.html")
+            for kind in ["html", "csv", "biff8", "xlsx"]:
+                with self.subTest(mode=mode, kind=kind):
+                    self.upload_rows([
+                        ["X", "동명", "가", "20261001", "신환", "", "목", 30000],
+                        ["", "", "", "", "", "", "등", ""],
+                    ], kind)
+                    self.assertEqual(table_values(page, "#actualStaff", "가")[-1], "—")
+                    expect(page.locator("#statusText")).to_contain_text("금액 미확인 1행")
+                    expect(page.locator("#priceBtns")).not_to_contain_text("30,000원")
+                    button(page, "serviceBtns", "30,000원").click()
+                    self.assertIn("1명", table_values(page, "#table1c", "시작 미확인")[0])
+                    self.assertEqual(table_values(page, "#table1c", "전환 인원"), ["0명"])
+
+    def test_partial_repeat_holds_report(self):
+        page = self.page
+        pair = [["X", "동명", "가", "20261001", "신환", "", "목", 20000],
+                ["Y", "동명", "가", "20261001", "신환", "", "목", 20000]]
+        extra = [["X", "동명", "가", "20261002", "재진", "", "목", 20000]]
+        for mode in MODES:
+            page.goto(self.origin+f"/analysis_{mode}.html")
+            self.upload_rows(pair, extra_tables=[pair, extra])
+            self.assertTrue(page.locator("#duplicateHold").is_visible())
+            expect(page.locator("#mainContent")).to_be_hidden()
+            expect(page.locator("#actualStaff tr")).to_have_count(0)
+            self.upload_rows(pair, extra_tables=[extra])
+            expect(page.locator("#duplicateHold")).to_be_hidden()
+            self.assertEqual(table_values(page, "#actualStaff", "가")[2:4], ["2명", "3회"])
+            part = [pair[0], ["", "", "", "", "", "", "무릎", ""]]
+            self.upload_rows(part, extra_tables=[part, extra])
+            expect(page.locator("#duplicateHold")).to_be_hidden()
+            self.assertEqual(table_values(page, "#actualStaff", "가")[3], "5회")
+
+    def test_amount_scope_in_both_analyzers(self):
+        page = self.page
+        data = [
+            ["X", "가", "가", "20261001", "신환", "여/33", "목", 0],
+            ["X", "가", "가", "20261004", "재진", "여/33", "어깨", 30000],
+            ["Y", "나", "나", "20261001", "신환", "남/44", "목", 30000],
+            ["Y", "나", "나", "20261002", "재진", "남/44", "목", 30000],
+            ["Z", "다", "다", "20261020", "신환", "", "등", 20000],
+            ["U", "라", "라", "20261025", "신환", "", "등", ""],
+            ["V", "마", "마", "20261028", "재진", "", "등", -100],
+        ]
+
+        def scope(name):
+            page.locator(f'[data-scope="{name}"]').click()
+            expect(page.locator(f'[data-scope="{name}"]')).to_have_attribute("aria-pressed", "true")
+
+        def rows(count):
+            self.assertEqual(table_values(page, "#actualStaff", "총 합계")[3], f"{count}회")
+
+        def price(amount):
+            button(page, "rowPrices", won(amount)).click()
+
+        for mode in MODES:
+            for width in [390, 1366]:
+                with self.subTest(mode=mode, width=width):
+                    page.set_viewport_size({"width": width, "height": 850})
+                    page.goto(self.origin+f"/analysis_{mode}.html")
+                    self.upload_rows(data)
+                    rows(7)
+                    scope("only")
+                    rows(0)
+                    expect(page.locator("#rowImpact")).to_contain_text("금액을 선택")
+                    price(30000)
+                    rows(3)
+                    expect(page.locator("#rowImpact")).to_contain_text("90,000원")
+                    expect(page.locator("#v-count")).to_have_text("1")
+                    expect(page.locator("#v-conv")).to_have_text("100%")
+                    expect(page.locator("#v-r7-sub")).to_contain_text("관찰기간 부족 1명")
+                    expect(page.locator("#followSummary13")).to_contain_text("10월 4일")
+                    expect(page.locator("#analysisText")).to_contain_text("신환 1명")
+                    expect(page.locator("#partSourceScope")).to_contain_text("원본 3행")
+                    self.assertEqual(table_values(page, "#table1", "목")[-2], "2")
+                    self.assertEqual(table_values(page, "#table7", "총 합계")[0], "1")
+                    self.assertEqual(table_values(page, "#table8", "총 합계")[0], "1")
+                    expect(page.locator("#table12 .miniCard")).to_have_count(1)
+                    expect(page.locator("#followGroups tbody tr")).to_have_count(1)
+                    scope("except")
+                    rows(2)
+                    expect(page.locator("#v-count")).to_have_text("2")
+                    expect(page.locator("#v-conv")).to_have_text("0%")
+                    price(0)
+                    price(20000)
+                    rows(0)
+                    expect(page.locator("#rowImpact")).to_contain_text("조건에 맞는 치료 행이 없습니다")
+                    expect(page.locator("#followGroups tbody tr")).to_have_count(0)
+                    scope("service")
+                    rows(0)
+                    button(page, "serviceBtns", "0원").click()
+                    rows(1)
+                    expect(page.locator("#svcExclude")).to_be_disabled()
+                    expect(page.locator("#svcExclude")).not_to_be_checked()
+                    self.assertEqual(table_values(page, "#actualStaff", "총 합계")[-1], "0원")
+                    self.assertEqual(table_values(page, "#table1c", "전환 인원"), ["0명"])
+                    scope("only")
+                    rows(5)
+                    self.assertEqual(table_values(page, "#table1c", "전환 인원"), ["1명"])
+                    price(30000)
+                    rows(2)
+                    self.assertEqual(table_values(page, "#table1c", "전환 인원"), ["0명"])
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                    page.locator("#resetAmounts").click()
+                    rows(7)
+                    expect(page.locator("#v-count")).to_have_text("4")
+                    expect(page.locator("#table1c tr")).to_have_count(0)
+                    scope("only")
+                    price(0)
+                    rows(1)
+                    self.upload_rows(data[:4], "xlsx")
+                    rows(4)
+                    expect(page.locator('[data-scope="all"]')).to_have_attribute("aria-pressed", "true")
+        self.assertEqual(self.errors, [])
+
     def check_summary(self, mode):
         extra = len(PRICES[mode])-3
         new = 6 + extra
@@ -274,6 +440,11 @@ class HtmlXlsReport(unittest.TestCase):
         expect(self.page.locator("#v-ret")).to_have_text("0%")
         expect(self.page.locator("#table1a")).to_contain_text("합성다")
         expect(button(self.page, "priceBtns", "98,000원")).to_be_visible()
+        self.assertEqual(table_values(self.page, "#actualStaff", "총 합계")[-1], "194,000원")
+        self.page.locator('[data-scope="only"]').click()
+        button(self.page, "rowPrices", "98,000원").click()
+        self.assertEqual(table_values(self.page, "#actualStaff", "총 합계")[-1], "98,000원")
+        self.page.locator("#resetAmounts").click()
         expect(button(self.page, "serviceBtns", "96,000원")).to_be_visible()
         self.assertEqual(table_values(self.page, "#table1_summary", "전체(중복 부위 제외)")[:3],
                          ["1명", "3행", "2일"])
