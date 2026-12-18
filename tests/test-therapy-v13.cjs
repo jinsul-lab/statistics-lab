@@ -65,18 +65,33 @@ for (const file of files) {
       '치료타입': mode, '금액': amount, '신/재': day === 1 ? '신환' : '재진', '치료부위': '목,목',
     });
     const open = rows => report(source, mode, rows);
+    test(mode + ' distinguishes performed rows from patients and dates, even without a type', () => {
+      const page = open([{...row(1,1,0),치료타입:''}, {...row(1,1,10),치료타입:'도수 + 충격파'},
+        {...row(1,3,10),치료타입:'기타'}, row(1,4,30,'B'), row(2,5,20,'B')]);
+      assert.deepEqual(page.table('actualStaff')[0].slice(0,5), ['A','1명','3회','1명','3회']);
+      assert.deepEqual(page.table('actualStaff')[1].slice(0,5), ['B','0명','0회','2명','2회']);
+      assert.equal(page.table('actualStaff').at(-1)[6], '4일');
+      page.select([0]);
+      assert.deepEqual(page.table('actualStaff')[0].slice(0,5), ['A','1명','2회','1명','2회']);
+      page.exclude(false);
+      assert.equal(page.table('actualStaff').at(-1)[2], '3회');
+    });
+    test(mode + ' missing new flags do not imply zero', () => {
+      const page=open([{'환자 차트':'sample-A','방문일':'2026-10-02','치료사':'A'}]);
+      assert.deepEqual(page.table('actualStaff')[0].slice(0,5), ['A','—','—','1명','1회']);
+    });
     test(mode + ' excludes selected amounts and holds unknown prices without losing the original visits', () => {
       const page = open([row(1,1,0), row(1,2,1000), row(1,3,30000,'B'), row(2,1,''), row(3,1,-100)]);
       page.select([0,1000]);
-      assert.equal(page.table('actualStaff').at(-1)[1], '1행');
+      assert.equal(page.table('actualStaff').at(-1)[4], '1회');
       assert.equal(page.table('actualStaff')[0][0], 'B');
       assert.equal(page.table('table1f')[0][0], 'A');
       assert.equal(page.service()['전환 인원'], '1명');
       page.exclude(false);
-      assert.equal(page.table('actualStaff').at(-1)[1], '5행');
+      assert.equal(page.table('actualStaff').at(-1)[4], '5회');
       assert.equal(page.service()['전환 인원'], '1명');
       page.exclude(true);
-      assert.equal(page.table('actualStaff').at(-1)[1], '1행');
+      assert.equal(page.table('actualStaff').at(-1)[4], '1회');
     });
     test(mode + ' service conversion separates mixed, unknown and refund visits', () => {
       const page = open([

@@ -98,8 +98,8 @@ class TherapyUpload(unittest.TestCase):
                         expect(page.locator(f'input[name="jinsulMode"][value="{initial}"]')).to_be_checked()
                         choose(page, "synthetic.xlsx", mixed)
                         for mode, patients, conversion, third_visit, therapist in [
-                            ("ESWT", "2", "50%", "50%", "합성치료사 가"),
-                            ("DOSU", "1", "100%", "0%", "합성치료사 나"),
+                            ("ESWT", "3", "67%", "33%", "합성치료사 가"),
+                            ("DOSU", "3", "67%", "33%", "합성치료사 나"),
                         ]:
                             page.locator(f'label:has(input[value="{mode}"])').click()
                             expect(page.locator("#v-count")).to_have_text(patients)
