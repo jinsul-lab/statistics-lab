@@ -38,7 +38,7 @@ def section_rows(mode):
     return first, second
 
 
-def html_xls(encoding="utf-8", *, missing_amount_cell=False, copies=1, positive_only=False):
+def html_xls(encoding="utf-8", *, export="ESWT", missing_amount_cell=False, copies=1, positive_only=False):
     def render_section(mode, sequence, header, rows):
         title = f'<tr><td colspan="{len(header)}">합성{sequence} 치료사 환자 현황</td></tr>'
         labels = "<tr>" + "".join(f"<th>{name}</th>" for name in header) + "</tr>"
@@ -61,13 +61,13 @@ def html_xls(encoding="utf-8", *, missing_amount_cell=False, copies=1, positive_
         return title + labels + "".join(body)
 
     tables = []
-    for mode in MODES:
-        first, second = section_rows(mode)
-        # A later printed header puts both the date and price in different positions.
-        second_header = ("방문일", "신/재", "차트번호", "치료부위", "금액",
-                         "회차", "환자명", "치료타입", "번호", "성별/연령")
-        tables.append("<table>"+render_section(mode, "가", HEADERS, first)
-                      + render_section(mode, "나", second_header, second)+"</table>")
+    mode = export
+    first, second = section_rows(mode)
+    # A later printed header puts both the date and price in different positions.
+    second_header = ("방문일", "신/재", "차트번호", "치료부위", "금액",
+                     "회차", "환자명", "치료타입", "번호", "성별/연령")
+    tables.append("<table>"+render_section(mode, "가", HEADERS, first)
+                  + render_section(mode, "나", second_header, second)+"</table>")
     content = f'<!doctype html><html><head><meta charset="{encoding}"></head><body>'
     content += '<table><tr><td>합성 진료 내역</td></tr></table>'+"".join(tables)*copies+"</body></html>"
     return content.encode(encoding)
@@ -149,7 +149,7 @@ class HtmlXlsReport(unittest.TestCase):
         for mode in MODES:
             with self.subTest(mode=mode):
                 page.goto(self.origin+f"/analysis_{mode}.html")
-                content = html_xls()
+                content = html_xls(export=mode)
                 open_xls(page, "synthetic.xls", content)
                 self.check_summary(mode)
                 low, mid, high, *extra = PRICES[mode]
@@ -183,7 +183,7 @@ class HtmlXlsReport(unittest.TestCase):
                 price("priceBtns", high).click()
                 other = "ESWT" if mode == "DOSU" else "DOSU"
                 page.locator(f'label:has(input[value="{other}"])').click()
-                self.check_summary(other)
+                self.check_summary(mode)
                 page.locator(f'label:has(input[value="{mode}"])').click()
                 expect(page.locator("#v-count")).to_have_text("2")
                 for group, amount in [("priceBtns", high), ("excludeBtns", low), ("serviceBtns", 0)]:
@@ -196,9 +196,9 @@ class HtmlXlsReport(unittest.TestCase):
 
     def test_all_positive_export_never_offers_zero(self):
         self.page.goto(self.origin+"/analysis_DOSU.html")
-        open_xls(self.page, "synthetic-positive.xls", html_xls(positive_only=True))
         for mode in ["DOSU", "ESWT"]:
             self.page.locator(f'label:has(input[value="{mode}"])').click()
+            open_xls(self.page, "synthetic-positive.xls", html_xls(export=mode, positive_only=True))
             expected = [won(p) for p in PRICES[mode]]
             self.assertEqual(self.page.locator("#priceBtns button").all_text_contents(), ["전체", *expected])
             for group in ["excludeBtns", "serviceBtns"]:
@@ -218,6 +218,43 @@ class HtmlXlsReport(unittest.TestCase):
         expect(self.page.locator("#partSourceScope")).to_contain_text("원본 14행 · 환자 7명 · 환자별 치료일 합계 12일")
         total = table_values(self.page, "#table1_summary", "전체(중복 부위 제외)")
         self.assertEqual(total[:3], ["6명", "12행", "10일"])
+        self.assertEqual(self.errors, [])
+
+    def test_staff_file_scope_desktop_and_mobile(self):
+        # Unwrapped ERP section cells, one shared header, packed dates and a transfer.
+        def export(with_type):
+            header = ["환자 차트", "이름", "신/재", "방문일"] + (["치료타입"] if with_type else [])
+            parts = ["<table><thead><tr>"+"".join(f"<th>{h}</th>" for h in header)+"</tr></thead>"]
+            for who, visits in [
+                ("가", [("X", "재진", "05", "기타"), ("X", "신환", "02", ""),
+                       ("X", "신환", "03", "도수+충격파"), ("Y", "재진", "02", "주사"),
+                       ("X", "재진", "01", "도수"), ("Y", "재진", "32", "도수")]),
+                ("나", [("X", "재진", "06", "충격파"), ("Z", "신환", "07", "복합")]),
+            ]:
+                parts.append(f"<tbody><td>합성{who} 치료사 환자 현황</td>")
+                for chart, flag, day, kind in visits:
+                    cells = [chart, "동명", flag, "202610"+day, kind][:len(header)]
+                    parts.append("<tr>"+"".join(f"<td>{v}</td>" for v in cells)+"</tr>")
+                parts.append("</tbody>")
+            return ("".join(parts)+"</table>").encode()
+
+        page = self.page
+        for mode in MODES:
+            for width in [1366, 390]:
+                page.set_viewport_size({"width": width, "height": 840})
+                page.goto(self.origin+f"/analysis_{mode}.html")
+                for with_type in [True, False]:
+                    with self.subTest(mode=mode, width=width, with_type=with_type):
+                        open_xls(page, f"sample-{int(with_type)}.xls", export(with_type))
+                        expect(page.locator("#statusText")).to_contain_text("1행 제외")
+                        self.assertEqual(table_values(page, "#actualStaff", "합성가")[:4], ["1명", "3회", "2명", "5회"])
+                        self.assertEqual(table_values(page, "#actualStaff", "합성나")[:4], ["1명", "1회", "2명", "2회"])
+                        self.assertEqual(table_values(page, "#actualStaff", "총 합계")[:4], ["2명", "4회", "3명", "7회"])
+                        expect(page.locator("#v-count")).to_have_text("2")
+                        expect(page.locator("#partSourceScope")).to_contain_text("원본 7행")
+                        self.assertTrue(page.locator("#actualStaff").evaluate("""table =>
+                            table.rows[0].cells[2].getBoundingClientRect().right <= table.parentElement.getBoundingClientRect().right &&
+                            document.documentElement.scrollWidth <= innerWidth"""))
         self.assertEqual(self.errors, [])
 
     def test_merged_headers_and_rowspans(self):
@@ -250,7 +287,7 @@ class HtmlXlsReport(unittest.TestCase):
                 self.check_summary("ESWT")
         self.page.goto(self.origin+"/analysis_ESWT.html")
         open_xls(self.page, "synthetic-short-row.xls", html_xls(missing_amount_cell=True))
-        expect(self.page.locator("#statusText")).to_contain_text("열 위치 미확인 2행 제외")
+        expect(self.page.locator("#statusText")).to_contain_text("열 위치 미확인 1행 제외")
         # A missing TD must never classify the following visit number as a 1-won treatment.
         expect(button(self.page, "serviceBtns", "1원")).to_have_count(0)
         self.assertEqual(self.errors, [])
