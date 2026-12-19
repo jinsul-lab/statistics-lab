@@ -196,6 +196,7 @@
   const dateFields = {
     main: ['내원', '진료', '수진', '방문', '접수', '일자', '수납', '처방'],
     ys: ['초진', '진료', '내원', '수진', '방문', '접수', '일자', '수납', '처방'],
+    daily: ['진료', '내원', '수진', '방문', '일자'],
     injections: ['처방', '주사', '시행', '진료', '내원', '수진', '방문', '수납', '접수', '일자'],
     visits: ['내원', '진료', '수진', '방문', '접수', '수납', '처방', '일자'],
     carm: ['처방', '시술', '시행', '진료', '내원', '수진', '방문', '접수', '수납', '일자'],
@@ -244,6 +245,7 @@
     for (const [key, pattern] of Object.entries(headers)) c[key] = prefer(pattern);
     c.id = prefer(/^(?:차트|챠트|chart)(?:번호|no|id)?$/, headers.id);
     c.room = prefer(/^(?:외래)?진료실(?:번호|명)?$/, /^진료과(?:목)?(?:명)?$/, headers.room);
+    if (type === 'daily' && c.room < 0) c.room = labels.indexOf('과');
     // BIT exports can contain both 주사 and 마취. Only 마취 marks this metric.
     c.shot = prefer(/^(?:마취|마취료)$/, /^마취/, headers.shot);
     c.phone = prefer(/^(?:환자|수진자)?(?:휴대폰|핸드폰|휴대전화|mobile|hp)(?:번호)?$/, headers.phone);
@@ -252,7 +254,7 @@
     c.code = prefer(/^처방코드$/, headers.code);
     const dates = dateColumns(labels, type);
     c.date = dates[0]?.index ?? -1;
-    c.alternates = type === 'main' || type === 'ys'
+    c.alternates = type === 'main' || type === 'ys' || type === 'daily'
       ? dates.slice(1).filter(d => d.field !== '수납' && d.field !== '처방').map(d => d.index)
       : [];
     return c;
@@ -281,19 +283,29 @@
   const carmSubtotal = value => typeof value === 'string'
     && /^\s*【\s*(?:소|총|합)\s*계\s*】\s*$/.test(value);
 
-  function parse(mode, files) {
+  function parse(mode, files, format = '') {
+    const daily = mode === 'ys' && format === 'daily';
+    const legacy = mode === 'ys' && format === 'legacy';
+    if (daily && files?.visits?.length) throw new Error('파일 형식이 다릅니다. 신규에서는 외래 완료환자 상세만 사용하고 월전체는 빼주세요.');
+    const assigned = new Map();
     if (!['bit', 'ys'].includes(mode)) throw new Error('계산기 종류를 확인하세요.');
     if (!files?.main?.length) throw new Error(mode === 'ys' ? '초진 파일을 선택하세요.' : '외래환자 파일을 선택하세요.');
     const rows = [], shots = [], visits = [], carm = [], contacts = new Map(), dates = [];
     const firstShots = new Map(), repeatedBitShots = new Set();
-    let outpatient = false;
+    let outpatient = daily;
     const warnings = new Map();
     const warn = key => warnings.set(key, (warnings.get(key) || 0) + 1);
 
     function scan(type, file, sheet, previous) {
       const main = type === 'main', route = type === 'route', title = titles[type];
-      const fieldType = main && mode === 'ys' ? 'ys' : type;
+      const fieldType = main && daily ? 'daily' : main && mode === 'ys' ? 'ys' : type;
       const fileDate = mode === 'ys' && (main || type === 'visits') ? dailyDate(file.name) : '';
+      if (main && legacy && (fileDate || /외래\s*완료\s*환자/.test(file.name))) {
+        throw new Error('파일 형식이 다릅니다. 외래 일일마감 자료는 의사랑 <신규>에서 선택하세요.');
+      }
+      if (main && daily && /진료일자_/.test(file.name) && !fileDate) {
+        throw new Error('파일명의 진료일자를 확인하세요. 진료일자_YYYY-MM-DD 형식으로 하루만 표시해야 합니다.');
+      }
       if (main && fileDate) outpatient = true;
       const fallback = inferredRoom(sheet.name) || inferredRoom(file.name);
       let currentRoom = fallback, cols = null, missingDate = false;
@@ -312,6 +324,7 @@
           if (!header.some(isID)) continue;
           if (merged) i++;
           cols = columns(header, fieldType);
+          if (main && daily && cols.kind < 0) throw new Error('파일에 초재진 구분이 없습니다. 외래 완료환자 상세 목록을 선택하세요.');
           layout = { cols, header };
           if (main && cols.date >= 0) dateHeaders.add(text(header[cols.date]));
           if (main && mode === 'bit' && cols.shot < 0) warn('비트 마취·주사 열 없음');
@@ -332,6 +345,9 @@
         }
         if (!cols) continue;
         const id = text(r[cols.id]).replace(/^'(?=\d)/, '');
+        if (!id && main && daily && text(r[cols.kind]) && !summary.test(text(r[cols.kind]))) {
+          throw new Error('파일에 차트번호가 비어 있는 진료 기록이 있습니다.');
+        }
         if (!id && !(type === 'carm' && text(r[cols.code]))) continue;
         if (summary.test(id) || /^(?:번호|no|차트번호|챠트번호)$/i.test(id)) continue;
         const name = text(r[cols.name]), phone = text(r[cols.phone]);
@@ -341,9 +357,12 @@
           continue;
         }
         const selected = dateIndex(r, cols);
-        const fromName = selected < 0 && !!fileDate;
+        const fromName = !!fileDate && (selected < 0 || (daily && main && !text(r[selected])));
         const date = fromName ? fileDate : iso(r[selected]);
         const unit = room(r[cols.room]) || currentRoom;
+        if (main && (daily || legacy) && (unit === '전체' || (legacy && unit === '미지정'))) {
+          throw new Error('파일에서 진료실을 확인하세요. 전체는 개별 진료실로 사용할 수 없습니다.');
+        }
         if (type === 'carm') {
           // Only the explicitly selected 의사랑 C-arm slot may contain an
           // uncoded procedure list. Never infer a room from this file's name.
@@ -358,7 +377,25 @@
           const age = ageOf(r[cols.age], r[cols.birth], date);
           const data = { id, name, phone, room: unit, age, date, memo: text(r[cols.memo]) };
           if (main) {
-            const kind = kindOf(r[cols.kind], mode);
+            const raw = label(r[cols.kind]);
+            if (daily && !/^(?:신환|신규|신초진|신환초진|신규초진|new|초진|초|90(?:일)?초(?:진)?|재초진|재진|재환|재방문|재내원|재|물리치료재진|(?:진찰료)?(?:미산정|산정안함))$/.test(raw)) {
+              throw new Error('파일에 비어 있거나 알 수 없는 초재진 구분이 있습니다. 외래 완료환자 상세를 확인하세요.');
+            }
+            const kind = kindOf(raw, daily ? 'daily' : mode);
+            if (daily && (!date || (fileDate && fileDate !== date))) {
+              throw new Error('파일의 진료일이 없거나 파일명과 다릅니다. 진료일과 파일명 날짜를 확인하세요.');
+            }
+            if (legacy && (!unit || !date || kind === 'return' || kind === 'other')) {
+              throw new Error('초진 파일의 진료실과 초진일을 확인하세요. 재진이 포함된 외래 일일마감은 의사랑 <신규>에서 선택하세요.');
+            }
+            if (legacy || daily) {
+              const key = JSON.stringify([id,date]);
+              const prior = assigned.get(key);
+              if (prior && (prior.room !== unit || prior.kind !== kind)) {
+                throw new Error('파일에서 같은 차트·진료일의 진료실 또는 초재진 구분이 다릅니다. 중복 자료를 확인하세요.');
+              }
+              assigned.set(key,{room:unit,kind});
+            }
             if (!kind) { warn('비트 초·재진 구분 불명으로 제외'); continue; }
             if (mode === 'ys' && (kind === 'return' || kind === 'other')) outpatient = true;
             const shot = text(r[cols.shot]).includes('●');
@@ -403,10 +440,14 @@
     for (const type of Object.keys(titles)) {
       for (const file of files[type] || []) {
         let previous;
+        const before = rows.length;
         for (const sheet of file.sheets) previous = scan(type, file, sheet, previous);
+        if ((legacy || daily) && type === 'main' && before === rows.length) {
+          throw new Error('파일에서 진료 기록을 찾을 수 없습니다. 차트번호가 포함된 상세 목록을 확인하세요.');
+        }
       }
     }
-    return { rows, shots, visits, carm, contacts, dates, outpatient, repeatedBitShots,
+    return { rows, shots, visits, carm, contacts, dates, outpatient, repeatedBitShots, format,
       warnings: [...warnings].map(([label, count]) => label + ' ' + count + '건') };
   }
 

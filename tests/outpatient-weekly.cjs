@@ -101,3 +101,16 @@ assert.equal(parseNumber(' '), null);
 assert.ok(Number.isNaN(parseNumber('1,23')));
 assert.ok(Number.isNaN(parseNumber('=SUM(A1)')));
 console.log('Weekly report: sample, period boundaries, missing inputs, manual totals and storage passed.');
+
+{
+  const {compute}=require('../assets/outpatient/engine.js');
+  const a={id:'A',room:'1진료실',date:'2026-11-02',kind:'new'};
+  const b={...a,id:'B',kind:'return'};
+  const legacy=compute('ys',{format:'legacy',rows:[a],visits:[a,b],shots:[]});
+  const daily=compute('ys',{format:'daily',outpatient:true,rows:[a,b],visits:[],shots:[]});
+  for(const [source,n] of [[legacy,0],[daily,1]]){
+    const week=report(source,'2026-11-07','2026-11');
+    assert.equal(values(week,'재진수')[1],n);
+    assert.equal(values(week,'신환수')[1],1);
+  }
+}

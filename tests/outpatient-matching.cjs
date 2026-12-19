@@ -75,3 +75,22 @@ test('BIT same-day records with another memo, room or original visit type remain
     assert.doesNotMatch(out.warnings.join(' '), /외래 중복 행/);
   }
 });
+
+test('Legacy joins by initial cohort only and reconciles a shot without a matching visit',()=>{
+  const source={main:[main([['A','2026-11-02','1','신환'],['A','2026-11-02','1','신환']])],
+    visits:[days([['A','2026-11-01'],['A','2026-11-02'],['A','2026-11-03'],['A','2026-11-03'],['B','2026-11-03']])],
+    injections:[days([['A','2026-11-02'],['A','2026-11-04'],['A','2026-11-04'],['B','2026-11-03']])]};
+  const r=compute('ys',parse('ys',source,'legacy'));
+  assert.deepEqual(r.rooms,['1진료실']);
+  assert.equal(r.rows.length,2);
+  assert.equal(r.oneShot.length,0);
+  assert.equal(r.shotRows.length,2);
+  assert.equal(r.shotRows.at(-1).carm,null);
+  assert.match(r.warnings.join(' '),/일치하지 않는 주사일 1건/);
+  for(const s of r.summary){
+    assert.equal(s.avgShots,2);
+    assert.equal(s.returnPeople,1);
+    assert.equal(s.visits,2);
+    assert.equal(s.initialShots,1);
+  }
+});

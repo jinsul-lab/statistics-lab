@@ -10,11 +10,12 @@
 
   // Each column declares its source, how to format a number, and whether the file
   // needed to measure it was supplied. A missing source must not become 0%.
-  function matrix(rows, columns, equalWeight = false) {
+  function matrix(rows, columns, equalWeight = false, excludeUnknown = false) {
     const data = rows.map(row => columns.map(([, key, , enabled]) =>
       enabled === false ? null : typeof key === 'function' ? key(row) : row[key]));
-    if (equalWeight && rows.some(r => r.room !== '전체')) {
-      const rooms = data.filter((_, i) => rows[i].room !== '전체');
+    const eligible = r => r.room !== '전체' && !(excludeUnknown && r.room === '미지정');
+    if (equalWeight && rows.some(eligible)) {
+      const rooms = data.filter((_, i) => eligible(rows[i]));
       data.push(columns.map(([, key, format, enabled], i) => {
         if (i === 0) return '진료실 평균(균등)';
         if (!format || enabled === false) return null;
@@ -56,7 +57,7 @@
       }, percent, v]);
     }
     if (summaryMemo) cols.push(memo);
-    return matrix(result.summary, cols, true);
+    return matrix(result.summary, cols, true, result.mode === 'ys');
   }
 
   function age(result, {compact = false, ageMemo = false} = {}) {

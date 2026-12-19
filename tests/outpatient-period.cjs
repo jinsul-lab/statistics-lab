@@ -70,3 +70,16 @@ test('YS dated daily workbooks are visit data and match an explicit C-arm export
   assert.equal(gaps(r.shotRows,true,'1진료실').count,0);
   assert.equal(compute('ys',source).rows.length,3);
 });
+
+test('Legacy period selects the initial cohort before counting return days and intervals',()=>{
+  const source=parse('ys',{
+    main:[book('1진료실.xls',[['차트','내원일'],['A','2026-10-01'],['B','2026-11-01']])],
+    visits:[book('월전체.xls',[['차트','내원일'],['A','2026-11-03'],['B','2026-11-01']])],
+    injections:[book('월주사.xls',[['차트','내원일'],['A','2026-11-03'],['B','2026-11-01']])]
+  },'legacy');
+  const r=compute('ys',source,month);
+  assert.deepEqual(r.rows.map(r=>r.id),['B']);
+  assert.deepEqual(r.shotRows.map(r=>r.id),['B']);
+  assert.equal(r.conversion[0].same,1);
+  assert.equal(r.oneShot.length,1);
+});

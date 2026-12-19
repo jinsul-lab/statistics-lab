@@ -99,3 +99,12 @@ test('All report matrices have consistent widths and safe primitive values for H
     }
   }
 });
+
+test('Daily unassigned visits stay in totals, not the equal-weight room denominator',()=>{
+  const rows=[row('A',1,'new','1진료실'),row('B',1,'new','2진료실'),row('C',1,'return','')];
+  const result=compute('ys',{format:'daily',outpatient:true,rows,visits:[],shots:rows.slice(0,2)});
+  const data=byHeader(tables.summary(result));
+  assert.equal(data.at(-2).총환자수,3);
+  assert.equal(data.at(-1)['초진 주사치료 평균 주사횟수'],1);
+  assert.equal(data.at(-1)['초진 주사치료 평균 내원횟수'],1);
+});

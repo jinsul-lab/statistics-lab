@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>의사랑 통계 계산기 · JINSUL</title>
-  <link rel="stylesheet" href="assets/outpatient/app.css">
+  <link rel="stylesheet" href="assets/outpatient/app.css?v=ys2">
   <link rel="stylesheet" href="assets/outpatient/age.css?v=1214b">
   <link rel="stylesheet" href="assets/outpatient/charts.css?v=1214d">
   <script defer src="assets/sheetjs-0.20.3/xlsx.full.min.js"></script>
-  <script defer src="assets/outpatient/import.js?v=1214d"></script>
+  <script defer src="assets/outpatient/import.js?v=ys2"></script>
   <script defer src="assets/outpatient/carm.js?v=1214d"></script>
-  <script defer src="assets/outpatient/engine.js?v=1214d"></script>
-  <script defer src="assets/outpatient/tables.js?v=1214b"></script>
+  <script defer src="assets/outpatient/engine.js?v=ys2"></script>
+  <script defer src="assets/outpatient/tables.js?v=ys2"></script>
   <script defer src="assets/outpatient/weekly.js?v=1214b"></script>
   <script defer src="assets/outpatient/age.js?v=1214b"></script>
   <script defer src="assets/outpatient/charts.js?v=1214d"></script>
-  <script defer src="assets/outpatient/app.js?v=1214d"></script>
+  <script defer src="assets/outpatient/app.js?v=ys2"></script>
 </head>
 <body data-mode="ys">
   <header><nav>
@@ -26,23 +26,27 @@
   <main>
     <div class="heading">
       <div><h1>의사랑 외래 통계</h1>
-        <p>일별 외래 자료나 진료실별 초진 파일을 주사일·내원일과 연결합니다.</p>
+        <p id="formatHelp">진료실별 초진 명단을 기준으로 같은 환자의 주사일과 내원일을 연결합니다.</p>
       </div>
       <div class="tools"><button id="demo">예시로 보기</button><button id="reset">초기화</button></div>
     </div>
+    <nav class="ys-modes" aria-label="의사랑 자료 형식">
+      <a id="legacyMode" href="?type=legacy">의사랑 &lt;기존&gt;<span>진료실별 월초진</span></a>
+      <a id="dailyMode" href="?type=daily">의사랑 &lt;신규&gt;<span>외래 일일마감</span></a>
+    </nav>
     <noscript>통계를 계산하려면 브라우저에서 JavaScript를 사용할 수 있어야 합니다.</noscript>
     <details open class="panel inputs" id="uploads">
       <summary>자료 선택 <span>엑셀 · CSV</span></summary>
       <form id="form">
         <div class="files ys">
-          <label class="slot"><b>외래 완료환자 또는 진료실별 초진 <small>필수</small></b>
-            <span>진료일자가 있는 일별 파일을 한꺼번에 선택하거나 진료실별 초진 파일을 선택하세요.</span><input type="file" id="mainFile" data-file="main" accept=".xlsx,.xls,.csv" multiple>
+          <label class="slot"><b><strong id="mainTitle">진료실별 월초진</strong> <small>필수</small></b>
+            <span id="mainHint">1진료실월초진.xls, 2진료실월초진.xls 등 같은 기간의 초진 명단을 한 번에 선택하세요.</span><input type="file" id="mainFile" data-file="main" accept=".xlsx,.xls,.csv" multiple>
           </label>
           <label class="slot"><b>주사 내역 <small>선택</small></b>
-            <span>주사 파일(b) · 차트번호와 처방일 또는 진료일</span><input type="file" id="injectionsFile" data-file="injections" accept=".xlsx,.xls,.csv" multiple>
+            <span>월주사.xls 등 같은 기간의 주사 상세 파일을 넣으세요. 차트번호와 처방일 또는 진료일이 필요합니다.</span><input type="file" id="injectionsFile" data-file="injections" accept=".xlsx,.xls,.csv" multiple>
           </label>
-          <label class="slot"><b>내원 내역 <small>선택</small></b>
-            <span>초진 명단만 있는 경우 추가 · 일별 외래 자료는 생략 가능</span><input type="file" id="visitsFile" data-file="visits" accept=".xlsx,.xls,.csv" multiple>
+          <label class="slot" id="visitSlot"><b>월전체 내원 내역 <small>선택</small></b>
+            <span>월전체.xls를 넣으면 초진 명단에 있는 환자의 내원 횟수와 재내원율을 계산합니다.</span><input type="file" id="visitsFile" data-file="visits" accept=".xlsx,.xls,.csv" multiple>
           </label>
         </div>
         <details class="optional"><summary>씨암 처방 · 내원경로 파일 추가</summary>
@@ -74,7 +78,7 @@
     <div id="guide" class="panel">
       <h2>자료 준비와 집계 기준</h2>
       <div class="explain">
-        <div><h3>01　진료실별 파일</h3><p>여러 진료실을 함께 선택하세요. 진료실 열이 없으면 파일명에서 진료실을 찾습니다. 주사·내원일은 차트와 날짜별로 한 번씩 셉니다.</p></div>
+        <div><h3 id="stepTitle">01　진료실별 초진 파일</h3><p id="stepHelp">진료실 열이 없으면 파일명에 1진료실처럼 표시하세요. 월전체에만 있는 환자는 제외하며 같은 차트의 같은 날 내원과 주사는 각각 한 번씩 셉니다.</p></div>
         <div><h3>02　초진 판정</h3><p>신환과 90일 초진을 포함합니다. 중복 초진은 직전 진료일과 90일 이상 차이가 나는지 확인하고 직접 바꿀 수 있습니다.</p></div>
         <div><h3>03　주사와 내원</h3><p>초진 당일 주사와 이후 최초 주사를 구분합니다. 주간표는 일요일부터 토요일까지 최근 4주와 선택한 달을 비교합니다.</p></div>
       </div>

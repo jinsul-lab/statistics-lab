@@ -277,3 +277,22 @@ test('uncoded YS C-arm data is accepted only in the dedicated input and only for
   assert.deepEqual(parse('bit', { main: [main], carm: [procedure] }).carm, []);
   assert.doesNotMatch(JSON.stringify(out.carm), /081102/);
 });
+
+test('Daily exports require visit type and a verifiable date, even on initial-only days', () => {
+  const name='외래 완료환자 검색(진료일자_2026-11-01_전체).xls';
+  const daily=(rows,n=name)=>parse('ys',{main:[{name:n,sheets:[{name:'외래',rows}]}]},'daily');
+  const h=['차트번호','초/재진구분','과','진료일자'];
+  const p=daily([h,['A','초진','1','']]);
+  assert.equal(p.outpatient,true);
+  assert.equal(p.rows[0].date,'2026-11-01');
+  assert.equal(p.rows[0].room,'1진료실');
+  assert.throws(()=>daily([h,['A','재진','1','2026-11-02']]),/다릅니다/);
+  assert.throws(()=>daily([h,['A','재진','1','']],'상세.xls'),/진료일/);
+  for(const bad of ['','모름','초진아님']) assert.throws(()=>daily([h,['A',bad,'1']]),/초재진/);
+  assert.throws(()=>daily([['차트번호','진료실'],['A','1']]),/초재진/);
+  assert.throws(()=>daily([h,['A','재진','1'],['A','초진','2']]),/중복/);
+  assert.throws(()=>daily([h,['','재진','1']]),/차트번호/);
+  const file={name,sheets:[{name:'외래',rows:[h,['A','재진','1']]}]};
+  assert.throws(()=>parse('ys',{main:[file]},'legacy'),/신규/);
+  assert.throws(()=>parse('ys',{main:[file],visits:[file]},'daily'),/월전체/);
+});
