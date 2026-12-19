@@ -187,3 +187,15 @@ test('YS requires usable primary records and flags a same-day room conflict', as
   assert.equal(result.rows[0].room,'1진료실');
   assert.match(result.warnings.join(' '),/여러 진료실/);
 });
+
+test('Daily XLS keeps returns with no initial record, merging duplicate visits and shots',async()=>{
+  const day='2026-11-05';
+  const daily=await workbook('외래 완료환자 진료일자_'+day+'.xls',[
+    ['차트','초재','진료실'],['A','초진','1'],['A','초진','1'],['B','재진','2']
+  ]);
+  const shots=await workbook('주사.xlsx',[['차트','처방일'],['A',day],['A',day]]);
+  const r=compute('ys',parse('ys',{main:[daily],injections:[shots]},'daily'));
+  assert.equal(r.hasVisits,true);
+  assert.equal(r.shotRows.length,1);
+  check(r,{initial:1,initialShots:1,returnPeople:1,visits:2,people:2});
+});

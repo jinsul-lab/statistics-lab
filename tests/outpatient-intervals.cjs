@@ -80,3 +80,15 @@ for (const hasCarm of [true, false]) {
 }
 assert.deepEqual(report(visits, [room1, room2], 5, true, []).summary.at(-1).slice(16, 19), ['—', '—', '—']);
 console.log('Injection intervals: merged dates, raw medians, distinct charts, room filters and report agreement passed.');
+
+{
+  const {compute}=require('../assets/outpatient/engine.js');
+  const visit=(id,date)=>({id,room:room1,date,kind:'first'});
+  const records=['A','B'].flatMap(id=>['2026-10-01','2026-10-03'].map(d=>visit(id,d)));
+  const scoped=compute('ys',{format:'legacy',rows:[records[0]],visits:records,shots:records});
+  assert.deepEqual(scoped.shotRows.map(r=>r.id),['A','A']);
+  const combined=gaps(scoped.shotRows,false);
+  assert.equal(combined.groups[0].count,null);
+  assert.equal(combined.count,1);
+  assert.equal(combined.mean,'2.00');
+}

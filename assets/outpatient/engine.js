@@ -34,6 +34,26 @@
     const visits = new Map(), shots = new Map(), primaries = new Map(), byId = group(main, r=>r.id);
     for (const r of parsed.visits) if (r.date && !visits.has(key(r.id,r.date))) visits.set(key(r.id,r.date),r);
     for (const r of parsed.shots) if (r.date && !shots.has(key(r.id,r.date))) shots.set(key(r.id,r.date),r);
+    const legacy = parsed.format === 'legacy';
+    if (legacy) {
+      // 월전체와 월주사는 보조 자료다. 초진보다 앞선 기록이나 명단 밖 기록으로
+      // 환자, 회차, 1회자, 간격을 만들지 않는다.
+      const outside = new Set();
+      let days = 0;
+      for (const [k,r] of visits) {
+        const first = byId.get(r.id)?.[0];
+        if (!first || r.date < first.date) {
+          visits.delete(k);
+          if (!first) outside.add(r.id);
+          days++;
+        }
+      }
+      for (const [k,r] of shots) {
+        const first = byId.get(r.id)?.[0];
+        if (!first || r.date < first.date) shots.delete(k);
+      }
+      if (days) warnings.push('월전체에서 초진 명단 밖 '+outside.size+'명 등 총 '+days+'건을 제외했습니다. 초진일 이전 내원도 제외합니다.');
+    }
     let conflicts=0;
     for (const r of main) {
       const k = key(r.id,r.date);
@@ -48,7 +68,7 @@
       const prior = first || candidates.findLast(r=>r.date <= base.date);
       if (first && initial(first) && !visit && visits.size) inferred++;
       out.push({
-        ...base, room: base.room || visit?.room || prior?.room || '미지정',
+        ...base, room: legacy ? prior.room : base.room || visit?.room || prior?.room || '미지정',
         kind: first?.kind || 'return', shot: shots.has(k),
         age: base.age ?? visit?.age ?? prior?.age ?? null,
         memo: base.memo || visit?.memo || '', name: base.name || visit?.name || prior?.name || '',
@@ -57,11 +77,14 @@
     }
     for (const [k,r] of shots) if (!primaries.has(k) && !visits.has(k)) {
       // A prior visit is not evidence of which room gave an unmatched injection.
-      shots.set(k,{...r, room:r.room || '미지정'});
+      // Keep the cohort separate from the actual encounter room for C-arm matching.
+      const cohort = legacy ? byId.get(r.id).findLast(p=>p.date<=r.date)?.room : '';
+      shots.set(k,{...r, room:r.room || '미지정', cohort});
     }
-    if (main.length>primaries.size) warnings.push('같은 차트·초진일 중복 '+(main.length-primaries.size)+'건은 첫 기록으로 통합했습니다.');
+    if (main.length>primaries.size) warnings.push('같은 차트·'+(parsed.format==='daily'?'진료일':'초진일')+' 중복 '+(main.length-primaries.size)+'건은 첫 기록으로 통합했습니다.');
     if (conflicts) warnings.push('이 중 같은 날 여러 진료실에 등록된 초진 '+conflicts+'건은 먼저 확인된 진료실에 배정했습니다.');
     if (inferred) warnings.push('내원 파일에 없는 초진일 '+inferred+'건은 초진 자료로 포함했습니다.');
+    if (parsed.format==='daily' && out.some(r=>r.room==='미지정')) warnings.push('진료실이 없는 내원은 미지정으로 표시하며 진료실 평균에서 제외합니다.');
     if (out.some(r=>r.kind==='first')) warnings.push('신환·90일 구분이 없는 초진은 일반 초진으로 집계합니다.');
     return {out,shots};
   }
@@ -111,7 +134,7 @@
       const history = people.get(id);
       visits.push(history.length);
       if (injections.has(id)) {
-        shots.push(history.filter(r=>r.shot).length + (ctx.extraShots.get(id)||[]).filter(r=>room==='전체'||room===r.room).length);
+        shots.push(history.filter(r=>r.shot).length + (ctx.extraShots.get(id)||[]).filter(r=>room==='전체'||room===(r.cohort||r.room)).length);
         shotVisits.push(history.length);
       }
     }
@@ -199,7 +222,11 @@
     const {out,shots} = ys ? combine(parsed,warnings) : {out:parsed.rows};
     const all = out.map((r,index)=>({...r,index,room:r.room || '미지정'})).sort(compare);
     const duplicates = classify(all,overrides,start,end);
-    const filtered = all.filter(r=>inRange(r,start,end));
+    let filtered = all.filter(r=>inRange(r,start,end));
+    const legacy = ys && parsed.format==='legacy';
+    const selected = legacy ? group(filtered.filter(initial),r=>r.id) : null;
+    const inCohort = r => !legacy || (selected.has(r.id) && r.date>=selected.get(r.id)[0].date);
+    if (legacy) filtered = filtered.filter(inCohort);
     // Some YS procedure exports have no room column. Only use a unique, same-day
     // chart/room match from the visit records, never the last known department.
     const carmFiles=parsed.carm||[];
@@ -217,8 +244,8 @@
     const hasVisits = !ys || !!parsed.outpatient || parsed.visits.some(r=>r.date);
     const hasShots = ys ? parsed.shots.some(r=>r.date) : !warnings.some(t=>t.includes('마취·주사 열 없음')) || rows.some(r=>r.shot);
     const joined = new Set(rows.map(r=>key(r.id,r.date)));
-    const missing = shots ? [...shots].filter(([k,r])=>!joined.has(k)&&inRange(r,start,end)).map(([,r])=>r) : [];
-    if(missing.length) warnings.push('내원과 일치하지 않는 주사일 '+missing.length+'건은 횟수·간격에만 포함합니다.');
+    const missing = shots ? [...shots].filter(([k,r])=>!joined.has(k)&&inRange(r,start,end)&&inCohort(r)).map(([,r])=>r) : [];
+    if(missing.length) warnings.push('내원과 일치하지 않는 주사일 '+missing.length+'건은 횟수·간격에만 포함합니다.'+(legacy?' 초진 진료실별 주사 횟수에는 포함하되 내원 횟수는 늘리지 않습니다.':''));
     const unbilled=rows.filter(r=>r.kind==='other').length;
     if(unbilled) warnings.push('진찰료 미산정 '+unbilled+'건은 총내원에 포함하고 초진·재진에서 제외했습니다.');
     if(ys && carmFiles.some(r=>r.dedicated))warnings.push('코드가 없는 씨암 전용 자료는 같은 차트와 날짜에 진료실이 하나로 확인된 경우만 연결했습니다.');
@@ -238,7 +265,7 @@
     })));
     const dated=all.filter(r=>r.date);
     const range={min:dated[0]?.date,max:dated.at(-1)?.date,total:all.length,valid:dated.length};
-    return {mode,start,end,rows,rooms,allRooms:sortedRooms(all),summary,ageStats,daily,duplicates,warnings,shotRows,range,
+    return {mode,format:parsed.format,start,end,rows,rooms,allRooms:sortedRooms(all),summary,ageStats,daily,duplicates,warnings,shotRows,range,
       hasCarm:hasCarm && hasShots,carmMessage:message,hasVisits,hasShots,
       ...followUp(group(rows,r=>r.id),rooms,parsed.contacts,ctx.extraShots)};
   }
