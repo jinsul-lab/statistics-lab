@@ -1,3 +1,14 @@
+# 현재 기준 · JINSUL MAP 3.8.7
+
+- [고정 실행 주소](https://jinsul-lab.github.io/statistics-lab/jinsulmap/jinsulmap.html)와 기존 GitHub Pages 경로 유지. 앱은 단일 HTML이며 전국 자료는 같은 경로의 `data/clinics/registry.json`을 읽는다.
+- 건강보험심사평가원 [전국 병의원 및 약국 현황](https://opendata.hira.or.kr/op/opc/selectOpenData.do?sno=11925) 2026년 9월 말 기준. 병원정보서비스와 진료과목정보를 암호화요양기호로 연결해 가공했다. 출처 표시 조건을 유지한다.
+- [병원정보서비스](https://www.data.go.kr/data/15001698/openapi.do)와 심평원 의료기관별상세정보서비스의 전문의 신고를 대조한 2026-12-24 보완 2건은 `updates.json`에 기록했다. 전국의 모든 최신 변동을 수집한 자료는 아니다.
+- 갱신은 새 분기 ZIP을 내려받아 `python work/build_clinic_registry.py <ZIP경로> --as-of 2026-09-30`의 날짜를 새 분기 말일로 바꿔 실행한다. Python openpyxl 필요. 원본 ZIP은 배포하지 않는다.
+- JSON 행 순서는 공개 기관번호, 이름, 주소, 전화, 경도, 위도, 개설일, 총 의사 수, 05·06·09·21 전문의 수다. null은 해당 과 미신고, 0은 신고·전문의 없음이다. 보완 행의 null은 해당 과 미확인도 포함한다.
+- 수동 갱신 시 기준일별 수치 변화를 원본과 다시 대조하고 `node work/test_clinic_registry.cjs`와 기존 분류·통합·순차 조회 테스트를 실행한다. 배포 후 고정 주소에서 버전과 JSON 로드, 실제 조회와 장애 시험을 구분해 확인한다.
+
+## 과거 기준
+
 # 현재 기준 · JINSUL MAP 3.8.4
 
 기준 파일: jinsulmap/jinsulmap.html

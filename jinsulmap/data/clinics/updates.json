@@ -1,0 +1,36 @@
+[
+  {
+    "date": "2026-12-24",
+    "row": [
+      "JDQ4MTg4MSM1MSMkMiMkOCMkMDAkMzgxNzAyIzExIyQxIyQzIyQ3MiQ0NjE0ODEjNjEjJDEjJDgjJDgz",
+      "시청역성모정형외과의원",
+      "서울특별시 중구 세종대로11길 30, 3층 (서소문동)",
+      "02-776-6600",
+      126.9742207,
+      37.5623476,
+      "20261125",
+      1,
+      1,
+      0,
+      0,
+      null
+    ]
+  },
+  {
+    "date": "2026-12-24",
+    "row": [
+      "JDQ4MTg4MSM1MSMkMiMkOCMkMDAkMzgxMTkxIzUxIyQxIyQ1IyQwMyQyNjE4MzIjODEjJDEjJDYjJDgz",
+      "명동더그랜드롯데호텔디에이의원",
+      "서울특별시 중구 을지로 30, 롯데호텔 8층 (소공동)",
+      "02-757-0126",
+      126.9810075,
+      37.5653459,
+      "20261006",
+      1,
+      null,
+      null,
+      1,
+      null
+    ]
+  }
+]

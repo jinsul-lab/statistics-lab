@@ -1,3 +1,13 @@
+## JINSUL MAP v3.8.7 · 2026-12-24
+
+- 전국 분기 원본과 API 보완 자료를 기관번호로 연결해 심평원 장애 시에도 경쟁병원을 표시한다.
+- 9월 말 의원 37,879곳 중 4개 과 신고 12,267곳, 해당 과 전문의가 신고된 의원 6,057곳. 12월 24일 공식 확인 2건 별도 보완.
+- 변경 파일은 jinsulmap/jinsulmap.html, jinsulmap/data/clinics/{registry,updates}.json, work/build_clinic_registry.py, work/test_clinic_registry.cjs, STATUS.md, HANDOFF.md, CHANGELOG.md.
+- 세종대로 110 반경 1km에서 분기 원본 28곳, 공식 보완 포함 경쟁 29곳과 신고의원 18곳. 기존 누락 8곳 모두 확인.
+- 배포 전 내장 브라우저에서 실시간 4개 과 차단 시 29곳, 1개 과 정상 응답 시에도 29곳. 변경 판정 중 기존 표시 유지 테스트 추가.
+- 신규 및 기존 회귀 테스트, JS·Python 정적 검사 통과. 기준일 이후 미수집 개원·폐업·인력 변동은 보장하지 않는다.
+- 배포 대상은 기존 jinsul-lab/statistics-lab main의 GitHub Pages 고정 주소이며 Cloudflare 설정은 변경하지 않는다.
+
 # 의사랑 외래 통계
 
 - GitHub Pages 대상은 jinsul-lab/statistics-lab main의 ysarangchart.html입니다.
