@@ -4,7 +4,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"/>
-<title>JINSUL MAP v3.8.4</title>
+<title>JINSUL MAP v3.8.6</title>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=587d3b22c3896f92f134d03253e685bd&amp;libraries=services,drawing,clusterer&amp;autoload=false"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -612,7 +612,7 @@
     @media (max-width: 820px){ .rightDrawer{width:92vw;} }
 
     /* ===========================
-       상권 스캔 v3.8.4
+       상권 스캔 v3.8.6
        =========================== */
     .sidebarTabs{
       display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px 10px;
@@ -772,7 +772,7 @@
       .scanReportHero{grid-template-columns:1fr;}.scanReportKpis{grid-template-columns:1fr 1fr;}.scanReportGrid{grid-template-columns:1fr;}.scanReportCard.wide{grid-column:auto;}
     }
 
-/* v3.8.4 · chart-focused theme; preserves map, filters and clinical marker colors */
+/* v3.8.6 · chart-focused theme; preserves map, filters and clinical marker colors */
 .scanReportModal .scanReportCard,.scanReportCard{border:1px solid #dce5f3;border-radius:20px;background:linear-gradient(150deg,#fff 65%,#f3f7ff);box-shadow:0 8px 28px #243a6610;overflow:hidden}
 .scanReportCard h3{font-size:15px;letter-spacing:-.3px;color:#193355;display:flex;align-items:center;gap:9px}
 .scanReportCard h3:before{content:'';width:5px;height:18px;border-radius:9px;background:linear-gradient(#6366f1,#22d3ee)}
@@ -791,7 +791,7 @@
 .scanReportCard .scanVisualGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.scanReportCard .scanVisualGrid .scanVisual{margin:0;min-width:0}
 @media(max-width:800px){.scanReportCard .scanVisualGrid{grid-template-columns:1fr}}
 
-/* v3.8.4: explicit foregrounds prevent inherited transparent text. */
+/* v3.8.6: explicit foregrounds prevent inherited transparent text. */
 :root{color-scheme:light}
 .sectionTitle{background:none;-webkit-background-clip:initial;-webkit-text-fill-color:currentColor;color:#243b68}
 .sectionTitle .pill{background:#1d4ed8;color:#fff;-webkit-text-fill-color:#fff}
@@ -1017,7 +1017,7 @@ document.addEventListener('DOMContentLoaded',initJinsulAccessibleUI,{once:true})
 <div class="sidebar">
 <div class="sidebarHeader">
 <div class="brand">JINSUL MAP</div>
-<div style="font-size:11px;color:#868e96;">v3.8.4</div>
+<div style="font-size:11px;color:#868e96;">v3.8.6</div>
 </div>
 <div class="sidebarTabs" role="tablist" aria-label="분석 모드">
 <button class="sidebarModeBtn active" id="btnModePatients" type="button" role="tab" aria-selected="true" aria-controls="patientSidebarPanel">환자 분석</button>
@@ -1269,7 +1269,7 @@ document.addEventListener('DOMContentLoaded',initJinsulAccessibleUI,{once:true})
 </div>
 </div>
 <div style="padding:10px;text-align:center;font-size:10px;color:#adb5bd;border-top:1px solid #eee;">
-      JINSUL MAP v3.8.4<br/>All Rights Reserved.
+      JINSUL MAP v3.8.6<br/>All Rights Reserved.
     </div>
 </div>
 <div class="mapArea">
@@ -1742,6 +1742,7 @@ document.addEventListener('DOMContentLoaded',initJinsulAccessibleUI,{once:true})
     <div class="scanScoreRing" id="scanScoreRing" style="display:none"><div><b id="scanScoreValue">-</b><span>입지 참고 점수</span></div></div>
     <div class="scanReportKpis" id="scanReportKpis"></div>
   </div>
+  <div id="scanLiveStatus" role="status" aria-live="polite" hidden style="margin:0 16px 10px;padding:10px 14px;background:#edf4ff;border-left:4px solid #2563eb;color:#17366c;font-size:13px;line-height:1.55;border-radius:6px"></div>
   <div class="scanReportTabs" role="tablist">
     <button class="scanReportTab active" type="button" data-scan-report-tab="overview">입지 요약</button>
     <button class="scanReportTab" type="button" data-scan-report-tab="competition">병원·주변 시설</button>
@@ -2033,7 +2034,7 @@ function initKakao(){
     roadviewClient = new kakao.maps.RoadviewClient();
     setupMapListeners(); setupToolbar();
     setScanReady(true);
-    toast("시스템 준비 완료 (v3.8.4)");
+    toast("시스템 준비 완료 (v3.8.6)");
   });
 }
 initKakao();
@@ -2570,11 +2571,11 @@ function renderBannerInspector(points){
     }
   });
 
-// v3.8.4 facility-search helpers. Inlined into the single HTML at release time.
+// v3.8.6 facility-search helpers. Inlined into the single HTML at release time.
 const SENIOR_DIRECT_KEYWORDS = ['경로당', '노인정', '마을회관', '무더위쉼터'];
 const SENIOR_AUXILIARY_KEYWORDS = ['관리사무소', '관리실', '경비실'];
 
-/* Optional v3.8.4 helpers. Integrate into the release HTML only after review.
+/* Optional v3.8.6 helpers. Integrate into the release HTML only after review.
  * No network calls, no credentials, no inference that a cooling shelter is a senior facility.
  */
 function seniorFacilityDetails(place){
@@ -4999,7 +5000,7 @@ window.switchTab = (id) => {
 };
 
 
-/* ===========================   [상권 스캔 v3.8.4]   =========================== */
+/* ===========================   [상권 스캔 v3.8.6]   =========================== */
 function setScanReady(ready){
   scanState.ready = !!ready;
   const btn = $('btnRunScan');
@@ -5078,7 +5079,7 @@ function scanIsSeoulCandidate(candidate){
 }
 
 async function scanSeoulRequest(service,key,start,end,tail=''){
-  if(location.protocol==='file:')throw new Error('로컬 파일에서는 서울 API를 사용할 수 없습니다. 진설맵 고정 실행 주소으로 열어주세요. [v3.8.4]');
+  if(location.protocol==='file:')throw new Error('로컬 파일에서는 서울 API를 사용할 수 없습니다. 진설맵 고정 실행 주소으로 열어주세요. [v3.8.6]');
   const text=await scanNetworkRequest('https://jinsul-seoul-proxy.yms0127.workers.dev/seoul',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({service,key,start,end,tail:decodeURIComponent(tail)}),cache:'no-store'},22000);
   let payload;try{payload=JSON.parse(text);}catch{throw new Error('서울 API JSON 응답 형식 오류');}
   if(payload?.error)throw new Error('서울 중계 요청 처리 실패');return payload;
@@ -5497,7 +5498,7 @@ function scanRenderNetwork(){
   const holder=document.getElementById('scanNetworkReport');if(!holder)return;
   const groups=new Map();
   for(const m of scanNetwork.metrics){const a=groups.get(m.family)||[];a.push(m);groups.set(m.family,a);}
-  holder.innerHTML='<p>전송·본문 수신 기준입니다. HTTP 성공과 실제 자료 유무는 각 항목에서 별도로 확인하세요.</p>'+scanReportTable([['API','요청','수신','실패','재시도','최대 응답','대기','최근 오류'],...[...groups].map(([name,a])=>[name,a.length,a.filter(x=>x.status==='수신').length,a.filter(x=>x.status!=='수신').length,a.filter(x=>x.attempt>1).length,(Math.max(...a.map(x=>x.ms))/1000).toFixed(1)+'초',(Math.max(...a.map(x=>x.queueMs))/1000).toFixed(1)+'초',a.filter(x=>x.status!=='수신').at(-1)?.status||'없음'])]);
+  holder.innerHTML='<p>심평원은 HTTP 200이라도 본문 오류를 실패로 집계합니다. 재시도 포함 · 대기는 요청 전 최대 대기시간입니다.</p>'+scanReportTable([['API','요청','수신','실패','재시도','최대 응답','대기','최근 오류'],...[...groups].map(([name,a])=>[name,a.length,a.filter(x=>x.status==='수신').length,a.filter(x=>x.status!=='수신').length,a.filter(x=>x.attempt>1).length,(Math.max(...a.map(x=>x.ms))/1000).toFixed(1)+'초',(Math.max(...a.map(x=>x.queueMs))/1000).toFixed(1)+'초',a.filter(x=>x.status!=='수신').at(-1)?.status||'없음'])]);
 }
 
 async function scanNetworkRequest(url,options={},timeoutMs=15000){
@@ -5512,20 +5513,38 @@ async function scanNetworkRequest(url,options={},timeoutMs=15000){
     for(let attempt=1;attempt<=2;attempt++){
       if(generation!==scanNetwork.generation)throw cancelled();
       const controller=new AbortController();scanNetwork.controllers.add(controller);
-      const budget=Math.max(timeoutMs,attempt===1?30000:45000),started=Date.now();
+      const budget=family==='심평원'?(attempt===1?16000:22000):Math.max(timeoutMs,attempt===1?30000:45000),started=Date.now();
       const timer=setTimeout(()=>controller.abort(),budget);let status='오류';
       try{
         const response=await fetch(url,{...options,signal:controller.signal});
         if(!response.ok){const e=new Error('API HTTP 응답 오류 ('+response.status+')');e.retryable=response.status===408||response.status===429||response.status>=500;e.httpStatus=response.status;throw e;}
         const text=await response.text();
         let upstreamCode='';
-        try{const p=JSON.parse(text);upstreamCode=String(p?.response?.header?.resultCode??p?.header?.resultCode??'');}catch{upstreamCode=text.match(/<(?:resultCode|returnReasonCode)>\s*(05|23)\s*<\//)?.[1]||'';}
+        try{
+          const data=JSON.parse(text);
+          const hdr=data?.response?.header||data?.header||{};
+          upstreamCode=String(hdr.resultCode??hdr.RESULT_CODE??hdr.code??'').trim();
+        }catch{
+          upstreamCode=text.match(/<(?:resultCode|returnReasonCode)>\s*([\w-]+)\s*<\//)?.[1]||'';
+        }
+        if(family==='심평원' && !['0','00','000','INFO-000'].includes(upstreamCode)){
+          const code=/^[0-9A-Z_-]{1,12}$/.test(upstreamCode)?upstreamCode:'형식 오류';
+          const busy=code==='99'&&/no resources currently available in pool/i.test(text);
+          const e=new Error('심평원 '+(busy?'서버 자원 부족':'응답 오류')+' ('+code+')');
+          e.providerStatus=(busy?'서버 자원 부족 ':'기관 오류 ')+code;
+          // Protect the four list requests. During sustained pool exhaustion, give
+          // each remaining clinic a first attempt before asking users to rescan.
+          const saturated=busy&&url.includes('/getSpcSbjtSdrInfo')&&
+            scanNetwork.metrics.filter(m=>m.family==='심평원').slice(-4).filter(m=>m.status==='서버 자원 부족 99').length>=2;
+          e.retryable=(busy&&!saturated)||['05','23'].includes(code);
+          throw e;
+        }
         if(['05','23'].includes(upstreamCode)){const e=new Error('제공기관 응답 지연 또는 초당 호출 제한 (코드 '+upstreamCode+')');e.retryable=true;throw e;}
         if(generation!==scanNetwork.generation)throw cancelled();
         status='수신';return text;
       }catch(error){
         if(generation!==scanNetwork.generation){status='취소';throw cancelled();}
-        status=error.name==='AbortError'?'시간 초과':error.name==='TypeError'?'네트워크/CORS':error.httpStatus?'HTTP '+error.httpStatus:'오류';
+        status=error.providerStatus?error.providerStatus:error.name==='AbortError'?'시간 초과':error.name==='TypeError'?'네트워크/CORS':error.httpStatus?'HTTP '+error.httpStatus:'오류';
         const retry=error.retryable||error.name==='AbortError'||error.name==='TypeError';
         if(!(retry&&attempt===1))throw new Error(scanApiErrorMessage(error)+(attempt>1?' · 자동 재시도 1회 완료':''));
       }finally{
@@ -5850,19 +5869,18 @@ function scanClinicCount(value){
   if(!['string','number'].includes(typeof value)||!/^\d+$/.test(String(value).trim()))return null;
   const n=Number(value);return Number.isSafeInteger(n)&&n>=0?n:null;
 }
+function scanInpatientCount(evidence){
+  const facilities=Array.isArray(evidence.facilities)?evidence.facilities:[];
+  const values=facilities.flatMap(row=>SCAN_INPATIENT_FIELDS.map(k=>scanClinicCount(row?.[k])));
+  if(values.some(n=>n>0))return Math.max(...values);
+  return evidence.facilitiesComplete&&facilities.length===1&&values.every(n=>n===0)?0:null;
+}
 function scanClassifyClinic(place,evidence={},selected=Object.keys(HIRA_SPECIALTY_CODES)){
   const names=[...new Set(selected)].filter(n=>HIRA_SPECIALTY_CODES[n]);
   const assessment={status:'unverified',reason:'전문의 확인 필요',specialistCount:null,specialistCounts:{},matchedSpecialties:[],bedCount:null,checkedAt:evidence.checkedAt||'',criteriaVersion:SCAN_CLINIC_CRITERIA_VERSION};
   const done=(status,reason)=>({...assessment,status,reason});
   if(String(place.clinicCode||'')!=='31')return done(place.clinicCode?'excluded':'unverified',place.clinicCode?'의원급 외 의료기관 제외':'의료기관 종별 미확인');
-  const facilities=Array.isArray(evidence.facilities)?evidence.facilities:[];
-  // Inpatient capacity is informational; it does not determine competition for clinic-level institutions.
-  if(facilities.some(r=>r&&typeof r==='object'&&SCAN_INPATIENT_FIELDS.some(k=>(scanClinicCount(r[k])??0)>0))){
-    assessment.bedCount=Math.max(...facilities.flatMap(r=>SCAN_INPATIENT_FIELDS.map(k=>scanClinicCount(r?.[k])||0)));
-
-  }
-  const bedsKnown=evidence.facilitiesComplete===true&&facilities.length===1&&!!facilities[0]&&SCAN_INPATIENT_FIELDS.every(k=>scanClinicCount(facilities[0][k])===0);
-  if(bedsKnown)assessment.bedCount=0;
+  assessment.bedCount=scanInpatientCount(evidence);
   const byCode=new Map();let malformed=!Array.isArray(evidence.specialists);
   for(const row of Array.isArray(evidence.specialists)?evidence.specialists:[]){
     if(!row||typeof row!=='object'){malformed=true;continue;}
@@ -5885,6 +5903,38 @@ function scanClinicAssessmentLabel(place){
 /* CLINIC_CRITERIA_V377_END */
 
 const scanClinicEvidenceCache=new Map();
+// Memory only. Keep validated rows, never a partial page, error, or cancelled request.
+const scanVerifiedCache=new Map();
+async function scanVerifiedRows(base,query,isCurrent){
+  const generation=scanNetwork.generation;
+  const key=JSON.stringify([base,Object.entries(query).filter(([name])=>!/^serviceKey$/i.test(name))]);
+  const old=scanVerifiedCache.get(key);
+  if(!isCurrent())throw Error('이전 조회 취소');
+  if(old && old.expires>Date.now()){
+    scanNetwork.cacheHits=(scanNetwork.cacheHits||0)+1;
+    return old.rows;
+  }
+  const rows=await scanFetchHiraCompleteRows(base,query,isCurrent);
+  if(!isCurrent()||generation!==scanNetwork.generation)throw Error('이전 조회 취소');
+  if(base.includes('/getSpcSbjtSdrInfo')){
+    const seen=new Map();
+    for(const row of rows){
+      const raw=String(row?.dgsbjtCd??'').trim(),code=raw.padStart(2,'0'),n=scanClinicCount(row?.dtlSdrCnt);
+      if(!/^\d{1,2}$/.test(raw)||n===null||(seen.has(code)&&seen.get(code)!==n))return rows;
+      seen.set(code,n);
+    }
+  }else if(base===HIRA_HOSPITAL_API_BASE&&rows.some(r=>!r?.ykiho||!r.clCd||
+    !(Number(r.YPos??r.yPos)>=32&&Number(r.YPos??r.yPos)<=39.9&&Number(r.XPos??r.xPos)>=124&&Number(r.XPos??r.xPos)<=132)))return rows;
+  scanVerifiedCache.delete(key);
+  if(scanVerifiedCache.size>=600)scanVerifiedCache.delete(scanVerifiedCache.keys().next().value);
+  scanVerifiedCache.set(key,{rows,expires:Date.now()+600000});
+  return rows;
+}
+async function scanSpecialistEvidence(ykiho,isCurrent){
+  const specialists=await scanVerifiedRows(HIRA_DETAIL_API_BASE+'/getSpcSbjtSdrInfo2.8',{ykiho},isCurrent);
+  return {specialists,specialistsComplete:true,checkedAt:new Date().toISOString()};
+}
+
 async function scanFetchHiraCompleteRows(base,query,isCurrent=()=>true){
   let expected=null;const rows=[],seen=new Set();
   for(let page=1;page<=20;page++){
@@ -5912,14 +5962,14 @@ async function scanFetchClinicEvidence(ykiho,isCurrent=()=>true){
   promise.then(data=>{if((!data.specialistsComplete||!data.facilitiesComplete)&&scanClinicEvidenceCache.get(ykiho)===item)scanClinicEvidenceCache.delete(ykiho);});
   return promise;
 }
-async function scanAssessClinics(places,selected,isCurrent=()=>true,onProgress=()=>{}){
+async function scanAssessClinics(places,selected,isCurrent=()=>true,onProgress=()=>{},lookup=scanFetchClinicEvidence){
   let index=0,done=0;
   await Promise.all(Array.from({length:Math.min(3,places.length)},async()=>{
     while(isCurrent()){
       const p=places[index++];if(!p)return;
-      let evidence={};try{if(p.ykiho)evidence=await scanFetchClinicEvidence(p.ykiho,isCurrent);}catch{}
+      let evidence={};try{if(p.ykiho)evidence=await lookup(p.ykiho,isCurrent);}catch{}
       if(!isCurrent())return;
-      p.competitionAssessment=scanClassifyClinic(p,evidence,selected);done++;onProgress(done,places.length);
+      p.competitionAssessment=scanClassifyClinic(p,evidence,selected);done++;onProgress(done,places.length,p);
     }
   }));
   return places;
@@ -5930,23 +5980,25 @@ function scanClinicCohort(hira){
   return empty;
 }
 function scanCompetitionStatus(result){
+  if(result.hira?.pending)return result.competitors.length?'확인된 '+result.competitors.length+'곳 · 확인 중':'확인 중';
   if(!result.hira||result.hira.unavailable)return '조회 불가';
   const uncertain=(result.hira.unverified||[]).length+(result.hira.declared||[]).filter(p=>p.competitionAssessment?.specialistCount===null).length,partial=!!result.hira.errorLabels?.length;
   return uncertain||partial?'확인된 '+result.competitors.length+'곳 · 일부 미확인':result.competitors.length+'곳';
 }
 function scanClinicCriteriaNote(result){
   const h=result?.hira,e=scanEscapeHTML;
+  if(h?.pending)return '<div class="scanClinicSourceNote"><b>심평원 확인 중</b><p>'+e(result.progressText)+'</p></div>';
   return '<div class="scanClinicSourceNote"><b>경쟁병원 선정 기준</b><p>선택한 정형외과·신경외과·마취통증의학과·재활의학과 전문의 신고 1명 이상이 확인된 의원급 기관입니다. 입원 병상 유무와 관계없이 포함하며 병원·종합병원·상급종합병원은 제외합니다. 진료과목 신고만 확인된 곳은 심평원 신고의원으로 표시하고 전문의 0명과 미확인을 구분합니다. 신고자료 기준이며 실제 상주·당일 근무는 별도 확인이 필요합니다.</p><p>'+e(!h||h.unavailable?'심평원 조회 실패 · 경쟁병원 수 확인 불가':'경쟁 '+(h?.competitors?.length||0)+'곳 · 심평원 신고의원 '+(h?.declared?.length||0)+'곳 · 확인 필요 '+(h?.unverified?.length||0)+'곳 · 제외 '+(h?.excluded?.length||0)+'곳')+'</p></div>';
 }
 
-async function scanFetchHiraSpecialty(specialty,candidate,radius){
+async function scanFetchHiraSpecialty(specialty,candidate,radius,isCurrent=()=>true){
   const params = new URLSearchParams({
     serviceKey:HIRA_API_KEY,pageNo:'1',numOfRows:'1000',_type:'xml',
     clCd:'31',dgsbjtCd:HIRA_SPECIALTY_CODES[specialty],
     xPos:String(candidate.lng),yPos:String(candidate.lat),radius:String(radius)
   });
   if(specialty===null)params.delete('dgsbjtCd');
-  const rows=await scanFetchHiraCompleteRows(HIRA_HOSPITAL_API_BASE,Object.fromEntries(params));
+  const rows=await scanVerifiedRows(HIRA_HOSPITAL_API_BASE,Object.fromEntries(params),isCurrent);
   let missingCoordinates=0;
   const places=rows.map(row=>{
     const lat=scanNumber(scanPick(row,'YPos','yPos')), lng=scanNumber(scanPick(row,'XPos','xPos'));
@@ -5962,11 +6014,11 @@ async function scanFetchHiraSpecialty(specialty,candidate,radius){
   places.missingCoordinates=missingCoordinates;return places;
 }
 
-async function scanFetchHiraCompetition(specialties,candidate,radius,token,isCurrent=()=>token===scanState.requestToken){
+async function scanFetchHiraCompetition(specialties,candidate,radius,token,isCurrent=()=>token===scanState.requestToken,progress=null){
   const merged=new Map();
   const specialtyResults=[];
   const errorLabels=[];
-  const settled=await Promise.allSettled(specialties.map(name=>scanFetchHiraSpecialty(name,candidate,radius)));
+  const settled=await Promise.allSettled(specialties.map(name=>scanFetchHiraSpecialty(name,candidate,radius,isCurrent)));
   if(!isCurrent())return null;
   specialties.forEach((name,index)=>{
     const entry=settled[index];
@@ -5986,7 +6038,12 @@ async function scanFetchHiraCompetition(specialties,candidate,radius,token,isCur
     });
   });
   const places=Array.from(merged.values()).sort((a,b)=>a.distance-b.distance);
-  await scanAssessClinics(places,specialties,isCurrent,(done,total)=>{if(token===scanState.requestToken&&scanState.isScanning)scanSetStatus('의원 종별·전문의 신고 확인 중 '+done+'/'+total,'busy');});
+  const publish=(done,total,place)=>{
+    if(!progress||!isCurrent())return;
+    progress({done,total,place,places,specialties:specialtyResults,errorLabels});
+  };
+  publish(0,places.length);
+  await scanAssessClinics(places,specialties,isCurrent,publish,progress?scanSpecialistEvidence:scanFetchClinicEvidence);
   if(!isCurrent())return null;
   const cohort=scanClinicCohort({places});
   const cutoff=new Date(); cutoff.setFullYear(cutoff.getFullYear()-5);
@@ -6016,11 +6073,15 @@ function scanRenderHira(result){
 
 async function scanFetchHiraDetails(ykiho){
   if(scanState.hiraDetailCache.has(ykiho)) return scanState.hiraDetailCache.get(ykiho);
-  const paths=['getDtlInfo2.8','getDgsbjtInfo2.8','getSpcSbjtSdrInfo2.8'];
+  const paths=['getDtlInfo2.8','getDgsbjtInfo2.8','getSpcSbjtSdrInfo2.8','getEqpInfo2.8'];
   const promise=Promise.allSettled(paths.map(path=>{
+    if(path==='getSpcSbjtSdrInfo2.8'||path==='getEqpInfo2.8'){
+      const gen=scanNetwork.generation;
+      return scanVerifiedRows(HIRA_DETAIL_API_BASE+'/'+path,{ykiho},()=>gen===scanNetwork.generation);
+    }
     const params=new URLSearchParams({serviceKey:HIRA_API_KEY,pageNo:'1',numOfRows:'100',_type:'xml',ykiho});
     return scanFetchApiDocument(`${HIRA_DETAIL_API_BASE}/${path}?${params}`,15000).then(scanHiraRows);
-  })).then(entries=>{if(entries.every(entry=>entry.status==='rejected'))throw entries[0].reason;return {detail:entries[0].status==='fulfilled'?(entries[0].value[0]||{}):{},departments:entries[1].status==='fulfilled'?entries[1].value:[],specialists:entries[2].status==='fulfilled'?entries[2].value:[],partial:entries.some(entry=>entry.status==='rejected')};});
+  })).then(entries=>{if(entries.every(entry=>entry.status==='rejected'))throw entries[0].reason;return {detail:entries[0].status==='fulfilled'?(entries[0].value[0]||{}):{},departments:entries[1].status==='fulfilled'?entries[1].value:[],specialists:entries[2].status==='fulfilled'?entries[2].value:[],facilities:entries[3].status==='fulfilled'?entries[3].value:[],facilitiesComplete:entries[3].status==='fulfilled',partial:entries.some(entry=>entry.status==='rejected')};});
   scanState.hiraDetailCache.set(ykiho,promise);
   promise.then(data=>{if(data.partial)scanState.hiraDetailCache.delete(ykiho);},()=>scanState.hiraDetailCache.delete(ykiho));
   return promise;
@@ -6075,6 +6136,9 @@ async function scanOpenHiraInfo(place,marker=null){
   try{
     const data=await scanFetchClinicEnriched(place);
     if(token!==scanState.hiraDetailRequestToken)return;
+    if(place.competitionAssessment&&data.hira?.facilitiesComplete){
+      place.competitionAssessment.bedCount=scanInpatientCount(data.hira);
+    }
     panel.setContent(scanClinicPanelHTML(place,data));
   }catch(error){if(token===scanState.hiraDetailRequestToken)panel.setContent(scanHiraInfoHTML(place,null,true));}
 }
@@ -6246,6 +6310,12 @@ function scanSelectedSpecialties(){
 function scanAbortActive(message=''){
   scanCancelNetwork();
   if(scanState.isScanning){
+    if(scanState.result?.updating){
+      scanState.result=null;
+      scanClearMapArtifacts();
+      scanResetResultUI();
+      $('scanReportModal').style.display='none';
+    }
     scanState.requestToken += 1;
     scanState.isScanning = false;
     const btn = $('btnRunScan');
@@ -6554,30 +6624,8 @@ function scanDrawResult(result){
   const legend = $('scanLegend'); if(legend && scanState.mode === 'scan') legend.style.display = 'flex';
 }
 
-function scanRenderResult(result){
-  const empty = $('scanResultEmpty'); if(empty) empty.hidden = true;
-  const content = $('scanResultContent'); if(content) content.hidden = false;
-  $('scanCandidateSummary').innerHTML = `<strong>${scanEscapeHTML(result.candidate.name)}</strong><br>${scanEscapeHTML(result.candidate.address)} · 반경 ${(result.radiusMeters/1000).toFixed(result.radiusMeters%1000?1:0)}km`;
-  $('scanUniqueCount').textContent=scanCompetitionStatus(result);
-  $('scanDensity').textContent=result.hira?.unavailable?'조회 불가':result.density.toFixed(2);
-  if(result.nearestCompetitor){
-    $('scanNearest').textContent = scanFormatDistance(result.nearestCompetitor.distance);
-    $('scanNearestName').textContent = result.nearestCompetitor.name;
-  }else{
-    $('scanNearest').textContent = '-';
-    $('scanNearestName').textContent = '선택 반경 내 검색 결과 없음';
-  }
-
-  $('scanSpecialtyResults').innerHTML = result.specialties.map(item=>`
-    <div class="scanResultRow"><div class="scanResultName">${scanEscapeHTML(item.name)}</div><div class="scanResultValue">${item.error?'조회 불가':'검색된 '+item.count.toLocaleString()+'곳'}<span class="scanResultSub">전문의 신고 기준${item.error?' · 조회 오류':''}${item.truncated?' · 일부 미확인':''}</span></div></div>`).join('');
-
-  $('scanFacilityResults').innerHTML = Object.keys(SCAN_FACILITY_CONFIG).map(type=>{
-    const item = result.facilities[type];
-    const nearest = item.nearest ? `최단 ${scanFormatDistance(item.nearest.distance)}` : '검색 결과 없음';
-    return `<div class="scanResultRow"><div class="scanResultName">${scanEscapeHTML(item.label)}</div><div class="scanResultValue">${item.error?'조회 불가':'검색된 '+item.count.toLocaleString()+'곳'}<span class="scanResultSub">${nearest}${item.error?' · 검색 오류':''}${item.truncated?' · 한도 도달':''}</span></div></div>`;
-  }).join('');
-
-  $('scanPlaceCount').textContent = result.competitors.length.toLocaleString();
+function scanRenderCompetitors(result){
+  $('scanPlaceCount').textContent = result.hira?.unavailable?'조회 불가':result.competitors.length.toLocaleString();
   const placeList = $('scanPlaceList');
   if(result.competitors.length){
     placeList.innerHTML = result.competitors.slice(0,50).map((place,index)=>`
@@ -6591,10 +6639,38 @@ function scanRenderResult(result){
         scanOpenPlaceInfo(place,'competitor');
       };
     });
+  }else if(result.hira?.pending){
+    placeList.textContent='전문의 확인 후 거리순으로 표시합니다.';
   }else{
     placeList.innerHTML = '<div class="scanEmpty">확인된 경쟁병원은 없습니다. 심평원 신고의원 목록의 전문의 미확인 상태와 조회 결과를 확인하세요.</div>';
   }
+}
 
+function scanRenderResult(result){
+  const empty = $('scanResultEmpty'); if(empty) empty.hidden = true;
+  const content = $('scanResultContent'); if(content) content.hidden = false;
+  $('scanCandidateSummary').innerHTML = `<strong>${scanEscapeHTML(result.candidate.name)}</strong><br>${scanEscapeHTML(result.candidate.address)} · 반경 ${(result.radiusMeters/1000).toFixed(result.radiusMeters%1000?1:0)}km`;
+  $('scanUniqueCount').textContent=scanCompetitionStatus(result);
+  $('scanDensity').textContent=result.hira?.unavailable?'조회 불가':result.density.toFixed(2);
+  if(result.nearestCompetitor){
+    $('scanNearest').textContent = scanFormatDistance(result.nearestCompetitor.distance);
+    $('scanNearestName').textContent = result.nearestCompetitor.name;
+  }else{
+    $('scanNearest').textContent = '-';
+    $('scanNearestName').textContent = result.incomplete?'미확인 자료 있음':'선택 반경 내 검색 결과 없음';
+  }
+
+  $('scanSpecialtyResults').innerHTML = result.specialties.map(item=>`
+    <div class="scanResultRow"><div class="scanResultName">${scanEscapeHTML(item.name)}</div><div class="scanResultValue">${item.error?'조회 불가':'검색된 '+item.count.toLocaleString()+'곳'}<span class="scanResultSub">전문의 신고 기준${item.error?' · 조회 오류':''}${item.truncated?' · 일부 미확인':''}</span></div></div>`).join('');
+
+  $('scanFacilityResults').innerHTML = Object.keys(SCAN_FACILITY_CONFIG).map(type=>{
+    const item = result.facilities[type];
+    const nearest = item.nearest ? `최단 ${scanFormatDistance(item.nearest.distance)}` : '검색 결과 없음';
+    return `<div class="scanResultRow"><div class="scanResultName">${scanEscapeHTML(item.label)}</div><div class="scanResultValue">${item.error?'조회 불가':'검색된 '+item.count.toLocaleString()+'곳'}<span class="scanResultSub">${nearest}${item.error?' · 검색 오류':''}${item.truncated?' · 한도 도달':''}</span></div></div>`;
+  }).join('');
+
+  const placeList = $('scanPlaceList');
+  scanRenderCompetitors(result);
   scanRenderHira(result.hira);
   placeList.insertAdjacentHTML('afterbegin',scanClinicCriteriaNote(result));
   if(result.kakaoCandidates?.length)placeList.insertAdjacentHTML('beforeend','<details class="scanNote"><summary>카카오 검색 참고 '+result.kakaoCandidates.length+'곳 · 경쟁 집계 제외</summary><p>전문의·종별·병상이 검증되지 않은 장소 검색입니다. 병원명만으로 경쟁병원에 포함하지 않습니다.</p>'+result.kakaoCandidates.slice(0,50).map(p=>'<p><a target="_blank" rel="noopener" href="'+scanEscapeHTML(scanKakaoMapUrl(p))+'">'+scanEscapeHTML(p.name)+'</a></p>').join('')+'</details>');
@@ -6608,7 +6684,14 @@ function scanRenderResult(result){
   const limit = $('scanLimitNote');
   if(notices.length){ limit.textContent = `${notices.join(' ')} 따라서 표시값은 전체 개수가 아닌 검색된 개수입니다.`; limit.style.display='block'; }
   else{ limit.textContent=''; limit.style.display='none'; }
-  $('btnAddComparison').disabled = false;
+  $('btnAddComparison').disabled = Boolean(result.updating);
+  if(result.hira?.pending){
+    $('scanDensity').textContent='확인 중';
+    if(!result.nearestCompetitor)$('scanNearestName').textContent='확인 중';
+    $('scanSpecialtyResults').textContent=result.progressText;
+    $('scanPlaceCount').textContent=scanCompetitionStatus(result);
+    scanResetHiraUI(result.progressText);
+  }
 }
 
 function scanClamp(value,min=0,max=100){return Math.max(min,Math.min(max,Number(value)||0));}
@@ -6828,12 +6911,8 @@ function scanSiteRenderCompetition(){
   scanReportChart('siteDistance','siteDistanceChart',{type:'bar',data:{labels:['250m 이내','250~500m','500m~1km','1km 초과'],datasets:[{label:scanSiteCompetitionTitle(c)+'(곳)',data:c.unavailable||(distanceMissing>0&&distanceMissing===c.rows.length)?[null,null,null,null]:bins,backgroundColor:['#be185d','#7c3aed','#0284c7','#0f766e']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},datalabels:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
   document.querySelectorAll('[data-site-detail]').forEach(el=>el.onclick=()=>scanSiteDetail(Number(el.dataset.siteDetail)));
 }
-async function scanSiteDetail(index){
-  if(!scanSite.result)return;const draft=scanSite.active,token=++scanSite.detailToken,p=scanSiteCompetition(scanSite.result,draft.exclude).rows[index],node=$('siteHiraDetail');if(!p)return;node.textContent=p.name+' 상세 조회 중…';
-  try{const data=await scanFetchHiraDetails(p.ykiho);if(token!==scanSite.detailToken||draft!==scanSite.active)return;const d=data.detail||{},e=scanSiteEscape;const hours=[['월',d.trmtMonStart,d.trmtMonEnd],['화',d.trmtTueStart,d.trmtTueEnd],['수',d.trmtWedStart,d.trmtWedEnd],['목',d.trmtThuStart,d.trmtThuEnd],['금',d.trmtFriStart,d.trmtFriEnd],['토',d.trmtSatStart,d.trmtSatEnd]].map(([day,a,b])=>day+' '+(a||'미제공')+'~'+(b||'미제공')).join(' · ');node.innerHTML='<h4>'+e(p.name)+'</h4><p>'+e(hours)+'</p><p>주차 '+e(d.parkQty??'미제공')+' · '+e(d.parkEtc||'세부 안내 없음')+'</p><p>신고 진료과: '+e(data.departments.map(r=>r.dgsbjtCdNm).filter(Boolean).join(', ')||'미제공')+'</p><p>'+e(data.partial?'일부 상세 API 조회 실패 · 표시되지 않은 항목은 확인 필요':'심평원 상세 수신 · 실제 운영시간은 방문 전 확인')+'</p>';}catch(err){if(token===scanSite.detailToken&&draft===scanSite.active)node.textContent=p.name+' · '+scanApiErrorMessage(err);}
-}
 function scanSiteDownload(content,type,ext){const blob=new Blob([content],{type:type+';charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(scanSite.active.fields.title||'입지자료').replace(/[\\/:*?"<>|]/g,'_')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-function scanSiteDocument(d){return '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+scanSiteEscape(d.fields.title||'입지자료')+'</title><style>'+scanSiteExportCSS+'</style><body><nav class="printTools"><button onclick="window.print()">A4 인쇄 / PDF 저장</button><span>JINSUL MAP v3.8.4 · 저장 당시 자료</span></nav><main>'+scanSiteSheet(d)+'<section class="siteSheet sitePageBreak">'+scanSiteCompetitionHTML(d)+scanSiteClinicHTML(d.snapshot)+'</section></main></body></html>';}
+function scanSiteDocument(d){return '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+scanSiteEscape(d.fields.title||'입지자료')+'</title><style>'+scanSiteExportCSS+'</style><body><nav class="printTools"><button onclick="window.print()">A4 인쇄 / PDF 저장</button><span>JINSUL MAP v3.8.6 · 저장 당시 자료</span></nav><main>'+scanSiteSheet(d)+'<section class="siteSheet sitePageBreak">'+scanSiteCompetitionHTML(d)+scanSiteClinicHTML(d.snapshot)+'</section></main></body></html>';}
 function scanSitePrint(){try{const doc=scanSiteDocument(scanSiteValidDraft(scanSite.active));$('sitePrintFrame')?.remove();const frame=document.createElement('iframe');frame.id='sitePrintFrame';frame.title='입지자료 인쇄';frame.style.cssText='position:fixed;left:-10000px;width:794px;height:1123px;border:0';frame.onload=()=>{Promise.all([frame.contentDocument.fonts.ready,...Array.from(frame.contentDocument.images,img=>img.decode().catch(()=>{}))]).then(()=>{frame.contentWindow.focus();frame.contentWindow.print();});};frame.srcdoc=doc;document.body.appendChild(frame);scanSiteStatus('인쇄 대화상자를 요청했습니다. 앱에서 지원하지 않으면 HTML 저장 후 Edge·Chrome에서 인쇄하세요.');}catch(e){scanSiteStatus(e.message);}}
 async function scanSiteExplore(){
   const d=scanSite.active,query=d.snapshot.candidate.searchQuery,node=$('siteExploreResults');if(!query||!node)return;node.textContent='지역 의료기관 검색 중…';
@@ -6900,7 +6979,8 @@ function scanClinicEnrichedHTML(place,data){
   const e=scanSiteEscape,d=data.hira.detail||{},g=data.egen;
   const departments=data.hira.departments.map(r=>r.dgsbjtCdNm).filter(Boolean);
   const specialists=data.hira.specialists.map(r=>{const count=r.dtlSdrCnt??r.dgsbjtPrSdrCnt??r.spcSbjtSdrCnt??r.sdrCnt;return (r.dgsbjtCdNm||r.spcSbjtCdNm||'전문과목')+' '+(count!==undefined&&count!==''?count+'명':'인원 미제공');}).join(', ');
-  const rows=[['주소',g.dutyAddr||place.address,'기관 공개 주소'],['전화',g.dutyTel1||place.phone,'국립중앙의료원 / 심평원'],['신고 진료과',departments.join(', ')||(place.specialties||[]).join(', '),'심평원'],['전문의',specialists,'심평원'],['평일 점심',d.lunchWeek,'심평원'],['토요일 점심',d.lunchSat,'심평원'],['일요일 휴진 안내',d.noTrmtSun,'심평원'],['공휴일 휴진 안내',d.noTrmtHoli,'심평원'],['주차',d.parkQty!==undefined&&d.parkQty!==''?d.parkQty+'대 · '+(d.parkEtc||'배정·무료시간 미제공'):d.parkEtc,'심평원'],['오시는 길',g.dutyMapimg,'국립중앙의료원'],['기관 안내',g.dutyInf||g.dutyEtc,'국립중앙의료원']];
+  const bedCount=data.hira.facilitiesComplete?scanInpatientCount(data.hira):null;
+  const rows=[['주소',g.dutyAddr||place.address,'기관 공개 주소'],['전화',g.dutyTel1||place.phone,'국립중앙의료원 / 심평원'],['신고 진료과',departments.join(', ')||(place.specialties||[]).join(', '),'심평원'],['전문의',specialists,'심평원'],['입원 병상',bedCount===null?'미확인':bedCount===0?'0개 확인':'보유 확인','심평원 · 참고'],['평일 점심',d.lunchWeek,'심평원'],['토요일 점심',d.lunchSat,'심평원'],['일요일 휴진 안내',d.noTrmtSun,'심평원'],['공휴일 휴진 안내',d.noTrmtHoli,'심평원'],['주차',d.parkQty!==undefined&&d.parkQty!==''?d.parkQty+'대 · '+(d.parkEtc||'배정·무료시간 미제공'):d.parkEtc,'심평원'],['오시는 길',g.dutyMapimg,'국립중앙의료원'],['기관 안내',g.dutyInf||g.dutyEtc,'국립중앙의료원']];
   const query=encodeURIComponent(scanPlaceSearchQuery(place));
   return '<div class="siteClinicBox"><h4>'+e(place.name)+'</h4><table><thead><tr><th>요일</th><th>진료시간</th><th>출처</th></tr></thead><tbody>'+data.hours.map(r=>'<tr><th>'+e(r.day)+'</th><td>'+e(r.value)+'</td><td>'+e(r.source)+'</td></tr>').join('')+'</tbody></table><table>'+rows.map(([k,v,s])=>'<tr><th>'+e(k)+'</th><td>'+e(v||'공개자료 미제공')+'</td><td>'+e(s)+'</td></tr>').join('')+'</table><p class="siteFine">조회 '+e(data.checkedAt)+' · 등록 진료시간이며 당일 접수 마감·휴무 변경은 병원 확인이 필요합니다.</p>'+data.errors.map(s=>'<p class="siteWarning">'+e(s)+'</p>').join('')+'<a target="_blank" rel="noopener" href="https://map.naver.com/p/search/'+query+'">네이버 지도에서 최신 안내 확인 ↗</a> · <a target="_blank" rel="noopener" href="'+e(scanKakaoMapUrl(place))+'">카카오맵 ↗</a></div>';
 }
@@ -6955,7 +7035,8 @@ function scanUnitLabel(value){
 }
 function scanClinicRegional(result){
   const e=scanSiteEscape,h=result.hira,ok=!!h&&!h.unavailable;
-  const partial=!!h?.errorLabels?.length||!!h?.unverified?.length||!!h?.specialties?.some(s=>s.error);
+  if(h?.pending)return '<div class="scanInsight">'+e(result.progressText)+'</div>';
+  const partial=result.incomplete||!!h?.errorLabels?.length||!!h?.unverified?.length||!!h?.specialties?.some(s=>s.error);
   const places=ok?h.competitors||[]:[];
   const note=scanIsSeoulCandidate(result.candidate)?'선택 반경에 서울 공식상권 중심점이 없어 해당 상권의 추정매출·개폐업 통계는 제공되지 않습니다.':'서울시 추정매출·개폐업 자료는 이 지역을 포함하지 않습니다.';
   const rows=(h?.specialties||[]).map(s=>[e(s.name),!ok||s.error?'조회 실패':e(places.filter(p=>p.competitionAssessment?.matchedSpecialties.includes(s.name)).length)+'곳']);
@@ -7202,6 +7283,9 @@ function scanReportTable(rows){
 
 function scanReportInsights(result,scores){
   const items=[];
+  if(result.hira?.pending)return scanClinicCriteriaNote(result)
+    + (result.radiusCommerce?'<div class="scanInsight">반경 영업 상가 '+result.radiusCommerce.total.toLocaleString()+'곳</div>':'')
+    + (result.sgis?'<div class="scanInsight">'+scanEscapeHTML(result.sgis.regionName)+' · 거주 인구 '+scanFormatSgisNumber(result.sgis.population,0,'명')+'</div>':'');
   const rows=result.competitors||[];
   if(result.criteriaVersion)items.push(scanClinicCriteriaNote(result));
   const distances=rows.map(p=>p.distance).filter(d=>typeof d==='number'&&Number.isFinite(d)&&d>=0);
@@ -7304,7 +7388,7 @@ function scanRenderReportCharts(result,scoreData){
   const palette=['#4f46e5','#2563eb','#06b6d4','#10b981','#f59e0b','#f97316','#e11d48','#8b5cf6'];
   const baseOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},datalabels:{display:false}}};
   scanReportChart('score','scanScoreChart',{type:'bar',data:{labels:scoreData.scores.map(item=>item.label),datasets:[{data:scoreData.scores.map(item=>Math.round(item.value)),backgroundColor:palette,borderRadius:8}]},options:{...baseOptions,indexAxis:'y',scales:{x:{beginAtZero:true,max:100,ticks:{callback:value=>`${value}점`}},y:{grid:{display:false}}},plugins:{...baseOptions.plugins,legend:{display:false}}}});
-  const specialties=result.specialties||[];
+  const specialties=result.hira?.pending?[]:result.specialties||[];
   const hiraByName=new Map((result.hira?.specialties||[]).map(item=>[item.name,item.error?null:(result.hira?.declared||[]).filter(p=>p.specialties.includes(item.name)).length]));
   scanReportChart('competition','scanCompetitionChart',{type:'bar',data:{labels:specialties.map(item=>item.name),datasets:[{label:'경쟁병원 · 전문의 신고',data:specialties.map(item=>item.error?null:item.count),backgroundColor:'#e11d48',borderRadius:6},{label:'심평원 신고의원',data:specialties.map(item=>hiraByName.get(item.name)??null),backgroundColor:'#0f766e',borderRadius:6}]},options:{...baseOptions,scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
   const facilities=Object.values(result.facilities||{});
@@ -7339,21 +7423,24 @@ function scanRenderRoneReport(result=scanState.result){
   const select=$('scanRoneReportScopeSelect');if(select)select.onchange=()=>scanChangeRoneScope(select.value);
 }
 
-function scanOpenReport(result=scanState.result,initialTab="overview"){
+function scanOpenReport(result=scanState.result,initialTab="overview",refresh=false){
   if(!result)return toast('먼저 상권 스캔을 실행해주세요.');
   const modal=$('scanReportModal');if(!modal)return;
   const scoreData=scanReportScores(result);const radiusLabel=`${(result.radiusMeters/1000).toFixed(result.radiusMeters%1000?1:0)}km`;
   $('scanReportSubtitle').textContent=`${result.candidate.name} · ${result.candidate.address} · 반경 ${radiusLabel}`;
   if(result.candidate.searchScope)$('scanReportSubtitle').textContent+=' · 지역 대표지점 주변 / 지역 전체 아님';
   $('scanScoreRing').style.display='none';
-  const hiraKpi=result.hira?.unavailable?'조회 불가':result.hira?`${result.hira.declared.length.toLocaleString()}곳`:'-';
-  $('scanReportKpis').innerHTML=`<div class="scanReportKpi"><span>경쟁병원</span><b>${scanCompetitionStatus(result)}</b><small>${result.hira?.unavailable?"밀도 확인 불가":result.density.toFixed(2)+"곳/㎢"}</small></div><div class="scanReportKpi"><span>심평원 신고의원</span><b>${hiraKpi}</b><small>진료과목 신고 · 전문의 0명/미확인</small></div><div class="scanReportKpi"><span>반경 영업 상가</span><b>${result.radiusCommerce?result.radiusCommerce.total.toLocaleString()+'곳':'-'}</b><small>후보지 중심 ${radiusLabel}</small></div><div class="scanReportKpi"><span>행정구역 인구</span><b>${result.sgis?scanFormatSgisNumber(result.sgis.population,0,'명'):'-'}</b><small>${scanEscapeHTML(result.sgis?.regionName||'SGIS 미조회')}</small></div>`;
+  const hiraKpi=result.hira?.pending?'확인 중':result.hira?.unavailable?'조회 불가':result.hira?`${result.hira.declared.length.toLocaleString()}곳`:'-';
+  $('scanReportKpis').innerHTML=`<div class="scanReportKpi"><span>경쟁병원</span><b>${scanCompetitionStatus(result)}</b><small>${result.hira?.pending?"밀도 확인 중":result.hira?.unavailable?"밀도 확인 불가":result.density.toFixed(2)+"곳/㎢"}</small></div><div class="scanReportKpi"><span>심평원 신고의원</span><b>${hiraKpi}</b><small>진료과목 신고 · 전문의 0명/미확인</small></div><div class="scanReportKpi"><span>반경 영업 상가</span><b>${result.radiusCommerce?result.radiusCommerce.total.toLocaleString()+'곳':'-'}</b><small>후보지 중심 ${radiusLabel}</small></div><div class="scanReportKpi"><span>행정구역 인구</span><b>${result.sgis?scanFormatSgisNumber(result.sgis.population,0,'명'):'-'}</b><small>${scanEscapeHTML(result.sgis?.regionName||'SGIS 미조회')}</small></div>`;
   $('scanVisitorReport').innerHTML=scanRenderVisitors(result.visitors);$('scanFloatingReport').innerHTML=result.commerce?.floating?'<div class="scanInsight">'+scanEscapeHTML(result.commerce.area.name)+' · '+scanEscapeHTML(scanPeriodLabel(result.commerce.floatingPeriod))+' · 공식 상권 전체 통계</div>'+scanRenderFloatingBreakdown(result.commerce.floating):'<div class="scanEmpty">해당 지역의 공식상권 유동인구 자료가 없습니다.</div>';
   $('scanReportInsights').innerHTML=scanReportInsights(result,scoreData);scanRenderNetwork();
   const statuses=[['카카오 병원·주변 시설',true,'선택 반경'],['심평원 의원',result.hira&&!result.hira.unavailable,'선택 반경'],['소상공인 상가',Boolean(result.radiusCommerce),'선택 반경'],['SGIS 센서스',Boolean(result.sgis),'행정구역'],['건축물대장',Boolean(result.building),'후보 필지'],['상업용 실거래',Boolean(result.realty),'시군구'],['R-ONE 임대지표',Boolean(result.rone),result.rone?.selectedScope||'조사권역'],['서울 실시간',Boolean(result.population),'반경 내 지정지점'],['서울 공식상권',Boolean(result.commerce?.apiConnected),'반경 내 중심점']];
   const region=scanCandidateRegion(result.candidate);
   const regionLabel=scanEscapeHTML([region.name,result.candidate?.sggName,result.candidate?.admName].filter(Boolean).join(' '));
   const coverage=scanRegionalCoverage(result);if(result.hira?.specialties?.some(item=>item.error)&&!result.hira?.unavailable)coverage['심평원 의원']='일부 연결';
+  if(result.hira?.pending)coverage['심평원 의원']='확인 중';
+  else if(result.incomplete&&!result.hira?.unavailable)coverage['심평원 의원']='일부 미확인';
+  for(const name of result.waiting||[])coverage[name]='조회 중';
   $('scanReportCoverage').innerHTML='<div class="scanLimitNote" style="display:block">검색 지역: '+regionLabel+' · SGIS는 기준연도 행정구역 인구, 상가는 선택 반경 내 업소입니다. 실시간 인구·분기 유동인구와 구분해서 확인하세요.</div>'+scanReportTable([['데이터','상태','공간 기준'],...statuses.map(([name,ok,scope])=>[name,coverage[name]|| (ok?'연결':'조회 불가'),scope])]);
   $('scanCompetitionTable').innerHTML=scanReportTable([['구분','경쟁병원 · 전문의 신고','심평원 신고의원'],...(result.specialties||[]).map(item=>{const h=(result.hira?.specialties||[]).find(v=>v.name===item.name);return[item.name,item.error?'조회 불가':`${item.count.toLocaleString()}곳`,h?.error?'<span style="color:#b45309">조회 불가</span>':h?`${(result.hira?.declared||[]).filter(p=>p.specialties.includes(item.name)).length}곳`:'-'];})]);
   const rc=result.radiusCommerce;
@@ -7364,10 +7451,64 @@ function scanOpenReport(result=scanState.result,initialTab="overview"){
   const b=result.building;
   $('scanBuildingSummary').innerHTML=b?scanReportTable([['항목','값'],['건물명',scanEscapeHTML(b.name)],['대장 선택 기준','후보 필지 내 자동 선택 · 실제 동/호실과 일치 확인 필요'],['주용도',scanEscapeHTML(b.mainUse)],['연면적',b.totalArea===null?'-':`${b.totalArea.toLocaleString()}㎡`],['지상/지하',`${b.groundFloors??'-'} / ${b.undergroundFloors??'-'}층`],['주차',`${scanBuildingCountLabel(b.parking)}`],['승강기',`${scanBuildingCountLabel(b.elevators)}`],['사용승인',scanFormatDate8(b.approvalDate)]]):'<div class="scanEmpty">후보 필지의 건축물대장을 연결하지 못했습니다.</div>';
   scanRenderRoneReport(result);
-  scanRenderPopulationDetails(result);scanSwitchReportTab(initialTab);modal.style.display='flex';scanDestroyReportCharts();setTimeout(()=>scanRenderReportCharts(result,scoreData),80);
+  scanRenderPopulationDetails(result);
+  if(result.progressText)scanPaintProgress(result);
+  if(!refresh){scanSwitchReportTab(initialTab);modal.style.display='flex';}
+  if(scanOpenReport.chartTimer)clearTimeout(scanOpenReport.chartTimer);
+  scanOpenReport.chartTimer=setTimeout(()=>{
+    if(scanState.result!==result||modal.style.display!=='flex')return;
+    scanDestroyReportCharts();
+    scanRenderReportCharts(result,scoreData);
+  },80);
 }
 
+function scanSyncSources(result){
+  for(const key of ['sgis','radiusCommerce','building','realty','rone','population','visitors','commerce'])result[key]=scanState[key];
+}
+function scanPaintProgress(result){
+  const status=$('scanLiveStatus');
+  status.hidden=false;
+  status.textContent=(result.updating?'첫 결과 '+result.firstSeconds+'초 · ':'')+result.progressText;
+  status.style.borderColor=result.incomplete?'#b45309':'#2563eb';
+  const site=document.querySelector('[data-scan-report-tab="site"]');
+  site.disabled=!!result.updating;
+  site.title=site.disabled?'자료 조회 완료 후 작성할 수 있습니다':'';
+  if(!result.hira?.pending)return;
+  const kpis=$('scanReportKpis').querySelectorAll('b');
+  kpis[0].textContent=scanCompetitionStatus(result);
+  if(result.hira.declared.length)kpis[1].textContent='확인된 '+result.hira.declared.length+'곳 · 확인 중';
+  $('scanCompetitionTable').innerHTML='<p>'+scanEscapeHTML(result.progressText)+'</p>'+
+    (result.competitors.length?scanReportTable([['확인된 경쟁병원','전문의 신고','거리'],...result.competitors.slice(0,50).map(p=>
+      [scanEscapeHTML(p.name),scanEscapeHTML(p.competitionAssessment.matchedSpecialties.join(', ')),scanFormatDistance(p.distance)])]):'');
+  $('scanReportInsights').innerHTML=scanReportInsights(result);
+}
+function scanPublishClinics(result,info){
+  if(scanState.result!==result||!result.hira.pending)return;
+  const {done,total,places,specialties,errorLabels}=info;
+  result.progressText='전문의 확인 '+done+'/'+total+'곳 · 진료과 목록 '+specialties.filter(v=>!v.error).length+'/'+specialties.length+'개 과 수신'+(errorLabels.length?' · 일부 누락 가능':'');
+  const checked=places.filter(p=>p.competitionAssessment);
+  const cohort=scanClinicCohort({places:checked});
+  Object.assign(result.hira,cohort,{places:checked});
+  result.competitors=cohort.competitors;
+  result.nearestCompetitor=result.competitors[0]||null;
+  for(const place of info.place?[info.place]:checked){
+    const kind=place.competitionAssessment.status;
+    if(kind==='competitor'||kind==='declared')scanAddMarker(place,kind==='competitor'?'competitor':'hira');
+  }
+  scanSetStatus(result.progressText,'busy');
+  $('scanUniqueCount').textContent=scanCompetitionStatus(result);
+  if(!info.place||info.place.competitionAssessment.status==='competitor')scanRenderCompetitors(result);
+  $('scanPlaceCount').textContent=scanCompetitionStatus(result);
+  $('scanHiraEmpty').textContent=result.progressText;
+  $('scanSpecialtyResults').textContent=result.progressText;
+  if(result.nearestCompetitor){
+    $('scanNearest').textContent=scanFormatDistance(result.nearestCompetitor.distance);
+    $('scanNearestName').textContent=result.nearestCompetitor.name;
+  }
+  if($('scanReportModal').style.display==='flex')scanPaintProgress(result);
+}
 async function runMarketScan(){
+  const started=performance.now();
   scanClinic.token++;scanClinic.key='';scanClinic.busy=false;
   if(!scanState.ready || !map || !geocoder || !places){ scanSetStatus('지도가 준비될 때까지 잠시 기다려주세요.','error'); return; }
   const query = ($('scanAddress')?.value || '').trim();
@@ -7378,7 +7519,7 @@ async function runMarketScan(){
   scanAbortActive();
   const token = ++scanState.requestToken;
   scanState.isScanning = true;
-  scanNetwork.metrics=[];scanRenderNetwork();
+  scanNetwork.metrics=[];scanNetwork.cacheHits=0;scanRenderNetwork();
   const runBtn = $('btnRunScan');
   runBtn.disabled = true; runBtn.textContent = '스캔 중…';
   $('btnAddComparison').disabled = true;
@@ -7400,7 +7541,27 @@ async function runMarketScan(){
     const commercePromise=scanPrepareCommerce(candidate,radius,token);
     const radiusCommercePromise=scanPrepareRadiusCommerce(candidate,radius,token);
     const visitorsPromise=scanPrepareVisitors(candidate,token);
-    const hiraPromise=scanFetchHiraCompetition(specialties,candidate,radius,token);
+    const current=()=>scanState.requestToken===token;
+    let preview=null,latest=null;
+    const waiting=new Set();
+    const feeds=[[propertyPromise,'건축물대장','상업용 실거래','R-ONE 임대지표'],
+      [sgisPromise,'SGIS 센서스'],[populationPromise,'서울 실시간'],[commercePromise,'서울 공식상권'],
+      [radiusCommercePromise,'소상공인 상가'],[visitorsPromise,'전국 방문인구']];
+    const dataDone=Promise.allSettled(feeds.map(async ([job,...labels])=>{
+      labels.forEach(k=>waiting.add(k));
+      try{await job;}finally{
+        labels.forEach(k=>waiting.delete(k));
+        if(current()&&preview){
+          scanSyncSources(preview);
+          if($('scanReportModal').style.display==='flex')scanOpenReport(preview,'overview',true);
+        }
+      }
+    }));
+    const progress=info=>{
+      latest=info;
+      if(current()&&preview)scanPublishClinics(preview,info);
+    };
+    const hiraPromise=scanFetchHiraCompetition(specialties,candidate,radius,token,current,progress);
 
     const specialtyResults = [];
     const mergedCompetitors = new Map();
@@ -7451,43 +7612,67 @@ async function runMarketScan(){
 
     const kakaoCandidates = Array.from(mergedCompetitors.values()).sort((a,b)=>a.distance-b.distance);
     const orderedSpecialties = SCAN_SPECIALTY_ORDER.filter(name=>specialties.includes(name)).map(name=>specialtyResults.find(item=>item.name===name));
-    scanSetStatus('공식 의원·전국 인구·반경 상가·부동산 데이터를 마무리하는 중입니다.','busy');
-    const hira=await hiraPromise;
-    const competitors=hira?.competitors||[],density=competitors.length/(Math.PI*(radius/1000)**2);
-    const competitionSpecialties=specialties.map(name=>({name,count:competitors.filter(p=>p.competitionAssessment.matchedSpecialties.includes(name)).length,pages:0,error:!hira||hira.unavailable||!!hira.specialties?.find(s=>s.name===name)?.error,truncated:!!hira?.unverified?.length}));
-    await Promise.allSettled([propertyPromise,sgisPromise,populationPromise,commercePromise,radiusCommercePromise,visitorsPromise]);
-    if(token!==scanState.requestToken)return;
-    const result = {
-      candidate,radiusMeters:radius,
-      competitors,
-      nearestCompetitor:competitors[0] || null,
-      density,
-      specialties:competitionSpecialties,kakaoSpecialties:orderedSpecialties,kakaoCandidates,criteriaVersion:SCAN_CLINIC_CRITERIA_VERSION,
-      facilities:facilityResults,
-      truncatedLabels,errorLabels,
-      hira,
-      sgis:scanState.sgis,
-      radiusCommerce:scanState.radiusCommerce,
-      building:scanState.building,
-      realty:scanState.realty,
-      rone:scanState.rone,
-      population:scanState.population,
-      visitors:scanState.visitors,
-      commerce:scanState.commerce,
-      createdAt:new Date().toISOString()
+    preview={
+      candidate,radiusMeters:radius,competitors:[],nearestCompetitor:null,density:0,
+      specialties:specialties.map(name=>({name,error:true})),kakaoSpecialties:orderedSpecialties,kakaoCandidates,
+      criteriaVersion:SCAN_CLINIC_CRITERIA_VERSION,facilities:facilityResults,truncatedLabels,errorLabels,
+      createdAt:new Date().toISOString(),waiting,updating:true,
+      hira:{...scanClinicCohort(null),pending:true,places:[],specialties:[],errorLabels:[]},
+      progressText:'심평원 진료과별 의원 목록 확인 중 · 나머지 결과를 먼저 표시합니다.'
     };
-    scanState.result = result;
-    scanDrawResult(result);
+    scanState.result=preview;
+    scanSyncSources(preview);
+    for(const [type,items] of Object.entries(facilityResults))items.places.forEach(p=>scanAddMarker(p,type));
+    scanApplyLayerVisibility();
+    if($('scanLegend'))$('scanLegend').style.display='flex';
+    scanRenderResult(preview);
+    scanSetStatus(preview.progressText,'busy');
+    preview.firstSeconds=((performance.now()-started)/1000).toFixed(1);
+    if(latest)scanPublishClinics(preview,{...latest,place:null});
+    scanOpenReport(preview);
+
+    const hira=await hiraPromise;
+    if(!current())return;
+    const result=preview;
+    const competitors=hira.competitors;
+    const missing=hira.declared.filter(p=>p.competitionAssessment?.specialistCount==null).length;
+    const uncertain=missing+hira.unverified.length;
+    result.incomplete=!!(hira.unavailable||hira.errorLabels.length||uncertain);
+    Object.assign(result,{hira,competitors,nearestCompetitor:competitors[0]||null,
+      density:competitors.length/(Math.PI*(radius/1000)**2),
+      specialties:specialties.map(name=>({name,count:competitors.filter(p=>p.competitionAssessment.matchedSpecialties.includes(name)).length,
+        pages:0,error:hira.unavailable||!!hira.specialties.find(s=>s.name===name)?.error,truncated:uncertain>0}))});
+    result.progressText='경쟁병원 '+scanCompetitionStatus(result)+' · 나머지 공공자료 확인 중';
+    scanSyncSources(result);
     scanRenderResult(result);
+    scanSetStatus(result.progressText,'busy');
+    if($('scanReportModal').style.display==='flex')scanOpenReport(result,'overview',true);
+    await dataDone;
+    if(!current())return;
+    result.updating=false;
+    scanSyncSources(result);
+    result.elapsedSeconds=((performance.now()-started)/1000).toFixed(1);
+    result.progressText='첫 결과 '+result.firstSeconds+'초 · 전체 '+result.elapsedSeconds+'초 · 심평원 '
+      +hira.specialties.filter(s=>!s.error).length+'/'+specialties.length+'개 과 확인'+(hira.unavailable?' · 전문의 조회 불가':' · 수신 목록 중 전문의 미확인 '+missing+'곳')
+      +(hira.unverified.length?' · 분류 확인 필요 '+hira.unverified.length+'곳':'')
+      +(hira.errorLabels.length?' · 조회 실패/누락 가능 '+hira.errorLabels.join(', '):'')
+      +(scanNetwork.cacheHits?' · 저장된 정상 응답 '+scanNetwork.cacheHits+'건 재사용':'')
+      +(result.incomplete?' · 다시 스캔하면 미확인 자료를 재조회합니다.':'');
+    scanRenderResult(result);
+    scanPaintProgress(result);
+    if($('scanReportModal').style.display==='flex'){
+      scanOpenReport(result,'overview',true);
+      if(document.querySelector('[data-scan-report-tab="clinic"].active')&&!scanClinic.key)scanEnsureClinic();
+    }
     const issueText = truncatedLabels.length || errorLabels.length ? ' 일부 항목은 안내 문구를 확인하세요.' : '';
     const officialText=hira&&!hira.unavailable?` · 신고의원 ${hira.declared.length}곳 · 확인 필요 ${hira.unverified.length}곳 · 제외 ${hira.excluded.length}곳`:hira?.unavailable?' · 심평원 조회 불가':'';
     const radiusText=result.radiusCommerce?` · 반경 상가 ${result.radiusCommerce.total.toLocaleString()}곳`:'';
     const roneText=result.rone?` · R-ONE ${result.rone.selectedScope.replaceAll('>',' › ')}`:'';
-    scanSetStatus(`스캔 완료 · ${scanCandidateRegion(candidate).name} · 경쟁병원 ${scanCompetitionStatus(result)}${officialText}${radiusText}${roneText}.${issueText}`);
-    setTimeout(()=>scanOpenReport(result),120);
-    toast('상권 스캔 완료');
+    scanSetStatus(`${result.incomplete?'일부 미확인':'스캔 완료'} · ${scanCandidateRegion(candidate).name} · 경쟁병원 ${scanCompetitionStatus(result)}${officialText}${radiusText}${roneText}.${issueText}`);
+    toast(result.incomplete?'상권 스캔 종료 · 심평원 일부 미확인':'상권 스캔 완료');
   }catch(error){
     if(token !== scanState.requestToken) return;
+    scanAbortActive();
     scanState.result = null;
     scanClearMapArtifacts();
     scanResetResultUI();
@@ -7503,7 +7688,7 @@ async function runMarketScan(){
 
 function scanAddComparison(){
   const result = scanState.result;
-  if(!result) return;
+  if(!result||result.updating) return;
   const item = {
     id:++scanState.comparisonSeq,
     name:result.candidate.name,
